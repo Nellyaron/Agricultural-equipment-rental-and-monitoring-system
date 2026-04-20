@@ -1,0 +1,188 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:go_router/go_router.dart';
+
+
+import 'models/user_model.dart';
+import 'providers/auth_provider.dart';
+import 'providers/equipment_provider.dart';
+import 'screens/auth/splash_screen.dart';
+import 'screens/auth/login_screen.dart';
+import 'screens/auth/register_farmer_screen.dart';
+import 'screens/auth/register_company_screen.dart';
+import 'screens/farmer/farmer_home_screen.dart';
+import 'screens/farmer/equipment_listing_screen.dart';
+import 'screens/farmer/equipment_detail_screen.dart';
+import 'screens/farmer/booking_screen.dart';
+import 'screens/farmer/my_rentals_screen.dart';
+import 'screens/farmer/rental_detail_screen.dart';
+import 'screens/farmer/profile_screen.dart';
+import 'screens/company/company_dashboard_screen.dart';
+import 'screens/company/my_equipment_screen.dart';
+import 'screens/company/add_equipment_screen.dart';
+import 'screens/company/edit_equipment_screen.dart';
+import 'screens/company/rental_requests_screen.dart';
+import 'screens/company/earnings_screen.dart';
+import 'screens/company/profile_screen.dart';
+import 'screens/shared/notifications_screen.dart';
+import 'screens/shared/settings_screen.dart';
+
+void main() {
+  runApp(const MyApp());
+}
+
+class MyApp extends StatelessWidget {
+  const MyApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => AuthProvider()),
+        ChangeNotifierProvider(create: (_) => EquipmentProvider()),
+      ],
+      child: MaterialApp.router(
+        title: 'Agricultural Equipment Rental',
+        theme: ThemeData(
+          useMaterial3: true,
+          colorScheme: ColorScheme.fromSeed(
+            seedColor: const Color(0xFF2E7D32), // Green
+            secondary: const Color(0xFFFFB300), // Amber
+          ),
+
+          elevatedButtonTheme: ElevatedButtonThemeData(
+            style: ElevatedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+            ),
+          ),
+        ),
+        routerConfig: _router,
+      ),
+    );
+  }
+}
+
+final GoRouter _router = GoRouter(
+  initialLocation: '/splash',
+  routes: [
+    GoRoute(
+      path: '/splash',
+      builder: (context, state) => const SplashScreen(),
+    ),
+    GoRoute(
+      path: '/login',
+      builder: (context, state) => const LoginScreen(),
+    ),
+    GoRoute(
+      path: '/register/farmer',
+      builder: (context, state) => const RegisterFarmerScreen(),
+    ),
+    GoRoute(
+      path: '/register/company',
+      builder: (context, state) => const RegisterCompanyScreen(),
+    ),
+    // Farmer routes
+    GoRoute(
+      path: '/farmer/home',
+      builder: (context, state) => const FarmerHomeScreen(),
+    ),
+    GoRoute(
+      path: '/farmer/equipment',
+      builder: (context, state) => const EquipmentListingScreen(),
+    ),
+    GoRoute(
+      path: '/farmer/equipment/:id',
+      builder: (context, state) => EquipmentDetailScreen(
+        equipmentId: int.parse(state.pathParameters['id']!),
+      ),
+    ),
+    GoRoute(
+      path: '/farmer/booking/:equipmentId',
+      builder: (context, state) => BookingScreen(
+        equipmentId: int.parse(state.pathParameters['equipmentId']!),
+      ),
+    ),
+    GoRoute(
+      path: '/farmer/rentals',
+      builder: (context, state) => const MyRentalsScreen(),
+    ),
+    GoRoute(
+      path: '/farmer/rentals/:id',
+      builder: (context, state) => RentalDetailScreen(
+        rentalId: int.parse(state.pathParameters['id']!),
+      ),
+    ),
+    GoRoute(
+      path: '/farmer/profile',
+      builder: (context, state) => const FarmerProfileScreen(),
+    ),
+    // Company routes
+    GoRoute(
+      path: '/company/dashboard',
+      builder: (context, state) => const CompanyDashboardScreen(),
+    ),
+    GoRoute(
+      path: '/company/equipment',
+      builder: (context, state) => const MyEquipmentScreen(),
+    ),
+    GoRoute(
+      path: '/company/equipment/add',
+      builder: (context, state) => const AddEquipmentScreen(),
+    ),
+    GoRoute(
+      path: '/company/equipment/:id/edit',
+      builder: (context, state) => EditEquipmentScreen(
+        equipmentId: int.parse(state.pathParameters['id']!),
+      ),
+    ),
+    GoRoute(
+      path: '/company/requests',
+      builder: (context, state) => const RentalRequestsScreen(),
+    ),
+    GoRoute(
+      path: '/company/earnings',
+      builder: (context, state) => const EarningsScreen(),
+    ),
+    GoRoute(
+      path: '/company/profile',
+      builder: (context, state) => const CompanyProfileScreen(),
+    ),
+    // Shared routes
+    GoRoute(
+      path: '/notifications',
+      builder: (context, state) => const NotificationsScreen(),
+    ),
+    GoRoute(
+      path: '/settings',
+      builder: (context, state) => const SettingsScreen(),
+    ),
+  ],
+  redirect: (context, state) {
+    final authProvider = Provider.of<AuthProvider>(context, listen: false);
+    final isLoggedIn = authProvider.isLoggedIn;
+    final user = authProvider.user;
+
+    // If not logged in and not on auth routes, redirect to splash
+    if (!isLoggedIn && !state.matchedLocation.startsWith('/splash') &&
+        !state.matchedLocation.startsWith('/login') &&
+        !state.matchedLocation.startsWith('/register')) {
+      return '/splash';
+    }
+
+    // If logged in and on auth routes, redirect to appropriate home
+    if (isLoggedIn && (state.matchedLocation == '/splash' ||
+        state.matchedLocation == '/login' ||
+        state.matchedLocation.startsWith('/register'))) {
+      if (user?.role == UserRole.farmer) {
+        return '/farmer/home';
+      } else {
+        return '/company/dashboard';
+      }
+    }
+
+    return null;
+  },
+);

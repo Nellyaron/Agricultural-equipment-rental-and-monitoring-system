@@ -1,0 +1,328 @@
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import 'package:go_router/go_router.dart';
+import '../../models/equipment_model.dart';
+import '../../services/equipment_service.dart';
+import '../../services/rental_service.dart';
+import '../../widgets/custom_button.dart';
+
+class BookingScreen extends StatefulWidget {
+  final int equipmentId;
+
+  const BookingScreen({
+    super.key,
+    required this.equipmentId,
+  });
+
+  @override
+  State<BookingScreen> createState() => _BookingScreenState();
+}
+
+class _BookingScreenState extends State<BookingScreen> {
+  Equipment? _equipment;
+  bool _isLoading = true;
+  DateTime? _startDate;
+  DateTime? _endDate;
+  double _areaInAcres = 0;
+  bool _isHectares = false;
+  double _totalCost = 0;
+
+  final _areaController = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _loadEquipment();
+    _areaController.addListener(_calculateCost);
+  }
+
+  @override
+  void dispose() {
+    _areaController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadEquipment() async {
+    try {
+      final equipmentService = EquipmentService();
+      final equipment = await equipmentService.getEquipmentById(widget.equipmentId);
+      setState(() {
+        _equipment = equipment;
+        _isLoading = false;
+      });
+    } catch (e) {
+      setState(() {
+        _isLoading = false;
+      });
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to load equipment: $e')),
+        );
+      }
+    }
+  }
+
+  void _calculateCost() {
+    if (_areaController.text.isEmpty) {
+      setState(() {
+        _totalCost = 0;
+      });
+      return;
+    }
+
+    final area = double.tryParse(_areaController.text) ?? 0;
+    final areaInAcres = _isHectares ? area * 2.471 : area; // Convert hectares to acres
+    final cost = areaInAcres * (_equipment?.pricePerAcre ?? 0);
+
+    setState(() {
+      _areaInAcres = areaInAcres;
+      _totalCost = cost;
+    });
+  }
+
+  Future<void> _selectDateRange() async {
+    final DateTimeRange? picked = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime.now(),
+      lastDate: DateTime.now().add(const Duration(days: 365)),
+      initialDateRange: _startDate != null && _endDate != null
+          ? DateTimeRange(start: _startDate!, end: _endDate!)
+          : null,
+    );
+
+    if (picked != null) {
+      setState(() {
+        _startDate = picked.start;
+        _endDate = picked.end;
+      });
+    }
+  }
+
+  Future<void> _confirmBooking() async {
+    if (_startDate == null || _endDate == null || _areaInAcres <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please fill in all required fields')),
+      );
+      return;
+    }
+
+    try {
+      final rentalService = RentalService();
+      await rentalService.createRental(
+        equipmentId: widget.equipmentId,
+        startDate: _startDate!,
+        endDate: _endDate!,
+        areaInAcres: _areaInAcres,
+      );
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Booking confirmed successfully!')),
+        );
+        context.go('/farmer/rentals');
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to create booking: $e')),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_isLoading) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Book Equipment')),
+        body: const Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    if (_equipment == null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Book Equipment')),
+        body: const Center(child: Text('Equipment not found')),
+      );
+    }
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text('Book ${_equipment!.name}'),
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Equipment Summary
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _equipment!.name,
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    const SizedBox(height: 8),
+                    Text('Price: \$${_equipment!.pricePerAcre.toStringAsFixed(2)} per acre'),
+                    Text('Company: ${_equipment!.companyName}'),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            // Date Range Selection
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Rental Period',
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    const SizedBox(height: 16),
+                    InkWell(
+                      onTap: _selectDateRange,
+                      child: Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          border: Border.all(color: Theme.of(context).dividerColor),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.calendar_today),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: Text(
+                                _startDate != null && _endDate != null
+                                    ? '${DateFormat('MMM dd, yyyy').format(_startDate!)} - ${DateFormat('MMM dd, yyyy').format(_endDate!)}'
+                                    : 'Select date range',
+                                style: TextStyle(
+                                  color: _startDate != null
+                                      ? Theme.of(context).textTheme.bodyLarge?.color
+                                      : Theme.of(context).textTheme.bodySmall?.color,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            // Area Input
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Area to Cover',
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextFormField(
+                            controller: _areaController,
+                            decoration: InputDecoration(
+                              labelText: _isHectares ? 'Area (hectares)' : 'Area (acres)',
+                              prefixIcon: const Icon(Icons.landscape),
+                            ),
+                            keyboardType: TextInputType.number,
+                          ),
+                        ),
+                        const SizedBox(width: 16),
+                        SegmentedButton<bool>(
+                          segments: const [
+                            ButtonSegment(value: false, label: Text('Acres')),
+                            ButtonSegment(value: true, label: Text('Hectares')),
+                          ],
+                          selected: {_isHectares},
+                          onSelectionChanged: (Set<bool> selected) {
+                            setState(() {
+                              _isHectares = selected.first;
+                              _calculateCost();
+                            });
+                          },
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            // Cost Summary
+            Card(
+              color: Theme.of(context).colorScheme.primaryContainer,
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Cost Summary',
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text('Area:'),
+                        Text('${_areaInAcres.toStringAsFixed(2)} acres'),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text('Rate:'),
+                        Text('\$${_equipment!.pricePerAcre.toStringAsFixed(2)}/acre'),
+                      ],
+                    ),
+                    const Divider(),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'Total Cost:',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        Text(
+                          '\$${_totalCost.toStringAsFixed(2)}',
+                          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.bold,
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+      bottomNavigationBar: Container(
+        padding: const EdgeInsets.all(16),
+        child: CustomButton(
+          onPressed: _confirmBooking,
+          child: const Text('Confirm Booking'),
+        ),
+      ),
+    );
+  }
+}
