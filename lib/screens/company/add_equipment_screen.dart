@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
-import 'dart:io';
+import 'dart:typed_data';
 import '../../providers/equipment_provider.dart';
 import '../../widgets/custom_button.dart';
+import '../../constants/tanzanian_regions.dart';
 
 class AddEquipmentScreen extends StatefulWidget {
   const AddEquipmentScreen({super.key});
@@ -18,10 +20,10 @@ class _AddEquipmentScreenState extends State<AddEquipmentScreen> {
   final _nameController = TextEditingController();
   final _descriptionController = TextEditingController();
   final _priceController = TextEditingController();
-  final _locationController = TextEditingController();
 
   String _selectedType = 'Tractor';
-  File? _selectedImage;
+  String? _selectedLocation;
+  Uint8List? _selectedImageBytes;
   final ImagePicker _picker = ImagePicker();
 
   final List<String> _equipmentTypes = [
@@ -39,15 +41,15 @@ class _AddEquipmentScreenState extends State<AddEquipmentScreen> {
     _nameController.dispose();
     _descriptionController.dispose();
     _priceController.dispose();
-    _locationController.dispose();
     super.dispose();
   }
 
   Future<void> _pickImage() async {
     final XFile? image = await _picker.pickImage(source: ImageSource.gallery);
     if (image != null) {
+      final bytes = await image.readAsBytes();
       setState(() {
-        _selectedImage = File(image.path);
+        _selectedImageBytes = bytes;
       });
     }
   }
@@ -63,8 +65,9 @@ class _AddEquipmentScreenState extends State<AddEquipmentScreen> {
         type: _selectedType,
         description: _descriptionController.text.trim(),
         pricePerAcre: double.parse(_priceController.text),
-        imageUrl: null, // In real app, upload image and get URL
-        location: _locationController.text.trim(),
+        imageUrl: null,
+        imageBytes: _selectedImageBytes,
+        location: _selectedLocation ?? '',
       );
 
       if (mounted) {
@@ -116,11 +119,11 @@ class _AddEquipmentScreenState extends State<AddEquipmentScreen> {
                       borderRadius: BorderRadius.circular(12),
                       color: Colors.grey[100],
                     ),
-                    child: _selectedImage != null
+                    child: _selectedImageBytes != null
                         ? ClipRRect(
                             borderRadius: BorderRadius.circular(12),
-                            child: Image.file(
-                              _selectedImage!,
+                            child: Image.memory(
+                              _selectedImageBytes!,
                               fit: BoxFit.cover,
                             ),
                           )
@@ -204,8 +207,9 @@ class _AddEquipmentScreenState extends State<AddEquipmentScreen> {
               TextFormField(
                 controller: _priceController,
                 decoration: const InputDecoration(
-                  labelText: 'Price per Acre (\$)',
+                  labelText: 'Price per Acre (TSh)',
                   prefixIcon: Icon(Icons.attach_money),
+                  hintText: 'Enter price in Tanzanian Shilling',
                 ),
                 keyboardType: TextInputType.number,
                 validator: (value) {
@@ -221,15 +225,26 @@ class _AddEquipmentScreenState extends State<AddEquipmentScreen> {
               ),
               const SizedBox(height: 16),
               // Location
-              TextFormField(
-                controller: _locationController,
+              DropdownButtonFormField<String>(
+                initialValue: _selectedLocation,
                 decoration: const InputDecoration(
-                  labelText: 'Location',
+                  labelText: 'Location (Region)',
                   prefixIcon: Icon(Icons.location_on),
                 ),
+                items: tanzanianRegions.map((region) {
+                  return DropdownMenuItem(
+                    value: region,
+                    child: Text(region),
+                  );
+                }).toList(),
+                onChanged: (value) {
+                  setState(() {
+                    _selectedLocation = value;
+                  });
+                },
                 validator: (value) {
                   if (value == null || value.isEmpty) {
-                    return 'Please enter location';
+                    return 'Please select a location';
                   }
                   return null;
                 },

@@ -14,12 +14,32 @@ class Payment {
   });
 
   factory Payment.fromJson(Map<String, dynamic> json) {
+    DateTime? parseDateNullable(dynamic v) {
+      if (v == null) return null;
+      try {
+        return DateTime.tryParse(v.toString());
+      } catch (_) {
+        return null;
+      }
+    }
+
+    double parseDoubleSafe(dynamic v) {
+      if (v == null) return 0.0;
+      if (v is double) return v;
+      if (v is int) return v.toDouble();
+      try {
+        return double.parse(v.toString());
+      } catch (_) {
+        return 0.0;
+      }
+    }
+
     return Payment(
       id: json['id'],
-      rentalId: json['rental_id'],
-      amount: json['amount'].toDouble(),
-      status: json['status'],
-      paidAt: json['paid_at'] != null ? DateTime.parse(json['paid_at']) : null,
+      rentalId: json['rental_id'] ?? 0,
+      amount: parseDoubleSafe(json['amount']),
+      status: json['status'] ?? 'unknown',
+      paidAt: parseDateNullable(json['paid_at']),
     );
   }
 

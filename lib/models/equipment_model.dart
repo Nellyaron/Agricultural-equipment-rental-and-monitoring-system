@@ -6,7 +6,7 @@ class Equipment {
   final String? imageUrl;
   final double pricePerAcre;
   final bool isAvailable;
-  final int companyId;
+  final String companyId;
   final String companyName;
   final String? location;
 
@@ -24,6 +24,21 @@ class Equipment {
   });
 
   factory Equipment.fromJson(Map<String, dynamic> json) {
+    String companyName = 'Unknown Company';
+
+    if (json['users'] != null) {
+      if (json['users'] is Map) {
+        companyName = json['users']['name'] ?? companyName;
+      } else if (json['users'] is List && json['users'].isNotEmpty) {
+        final firstUser = json['users'][0];
+        if (firstUser is Map) {
+          companyName = firstUser['name'] ?? companyName;
+        }
+      }
+    }
+
+    companyName = json['company_name'] ?? companyName;
+
     return Equipment(
       id: json['id'],
       name: json['name'],
@@ -33,7 +48,7 @@ class Equipment {
       pricePerAcre: json['price_per_acre'].toDouble(),
       isAvailable: json['is_available'],
       companyId: json['company_id'],
-      companyName: json['company_name'],
+      companyName: companyName,
       location: json['location'],
     );
   }
@@ -51,5 +66,31 @@ class Equipment {
       'company_name': companyName,
       'location': location,
     };
+  }
+
+  Equipment copyWith({
+    int? id,
+    String? name,
+    String? type,
+    String? description,
+    String? imageUrl,
+    double? pricePerAcre,
+    bool? isAvailable,
+    String? companyId,
+    String? companyName,
+    String? location,
+  }) {
+    return Equipment(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      type: type ?? this.type,
+      description: description ?? this.description,
+      imageUrl: imageUrl ?? this.imageUrl,
+      pricePerAcre: pricePerAcre ?? this.pricePerAcre,
+      isAvailable: isAvailable ?? this.isAvailable,
+      companyId: companyId ?? this.companyId,
+      companyName: companyName ?? this.companyName,
+      location: location ?? this.location,
+    );
   }
 }

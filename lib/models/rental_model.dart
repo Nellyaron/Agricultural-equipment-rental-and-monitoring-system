@@ -2,7 +2,7 @@ enum RentalStatus { pending, approved, active, completed, cancelled }
 
 class Rental {
   final int? id;
-  final int farmerId;
+  final String farmerId;
   final int equipmentId;
   final String equipmentName;
   final String companyName;
@@ -28,17 +28,55 @@ class Rental {
   });
 
   factory Rental.fromJson(Map<String, dynamic> json) {
+    DateTime parseDateSafe(dynamic value, DateTime fallback) {
+      if (value == null) return fallback;
+      try {
+        final s = value.toString();
+        final dt = DateTime.tryParse(s);
+        return dt ?? fallback;
+      } catch (_) {
+        return fallback;
+      }
+    }
+
+    final rawStart = json['start_date'];
+    final rawEnd = json['end_date'];
+    final start = parseDateSafe(rawStart, DateTime.now());
+    final end = parseDateSafe(rawEnd, start.add(const Duration(days: 1)));
+
+    if (rawStart != null && start == DateTime.now()) {
+      // likely parsing failed — log for debugging
+      // ignore: avoid_print
+      print('Warning: Rental.fromJson could not parse start_date: $rawStart');
+    }
+    if (rawEnd != null && end == start.add(const Duration(days: 1))) {
+      // likely parsing failed — log for debugging
+      // ignore: avoid_print
+      print('Warning: Rental.fromJson could not parse end_date: $rawEnd');
+    }
+
+    double parseDoubleSafe(dynamic v) {
+      if (v == null) return 0.0;
+      if (v is double) return v;
+      if (v is int) return v.toDouble();
+      try {
+        return double.parse(v.toString());
+      } catch (_) {
+        return 0.0;
+      }
+    }
+
     return Rental(
       id: json['id'],
-      farmerId: json['farmer_id'],
-      equipmentId: json['equipment_id'],
-      equipmentName: json['equipment_name'],
-      companyName: json['company_name'],
-      startDate: DateTime.parse(json['start_date']),
-      endDate: DateTime.parse(json['end_date']),
-      areaInAcres: json['area_in_acres'].toDouble(),
-      totalCost: json['total_cost'].toDouble(),
-      status: _parseStatus(json['status']),
+      farmerId: json['farmer_id'] ?? '',
+      equipmentId: json['equipment_id'] ?? 0,
+      equipmentName: json['equipment_name'] ?? 'Unknown',
+      companyName: json['company_name'] ?? 'Unknown Company',
+      startDate: start,
+      endDate: end,
+      areaInAcres: parseDoubleSafe(json['area_in_acres']),
+      totalCost: parseDoubleSafe(json['total_cost']),
+      status: _parseStatus(json['status'] ?? 'pending'),
       paymentStatus: json['payment_status'],
     );
   }
@@ -62,7 +100,7 @@ class Rental {
 
   Rental copyWith({
     int? id,
-    int? farmerId,
+    String? farmerId,
     int? equipmentId,
     String? equipmentName,
     String? companyName,

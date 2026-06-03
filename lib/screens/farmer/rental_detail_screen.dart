@@ -144,7 +144,7 @@ class _RentalDetailScreenState extends State<RentalDetailScreen> {
                       children: [
                         const Text('Total Cost:'),
                         Text(
-                          '\$${_rental!.totalCost.toStringAsFixed(2)}',
+                          'TSh ${_rental!.totalCost.toStringAsFixed(2)}',
                           style: Theme.of(context).textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.bold,
                             color: Theme.of(context).colorScheme.primary,

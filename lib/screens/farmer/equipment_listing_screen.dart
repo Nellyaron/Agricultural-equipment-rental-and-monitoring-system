@@ -15,7 +15,7 @@ class _EquipmentListingScreenState extends State<EquipmentListingScreen> {
   final _searchController = TextEditingController();
   String? _selectedType;
   String? _selectedLocation;
-  RangeValues _priceRange = const RangeValues(0, 1000);
+  RangeValues _priceRange = const RangeValues(0, 100000);
 
   final List<String> _equipmentTypes = [
     'Tractor',
@@ -29,7 +29,9 @@ class _EquipmentListingScreenState extends State<EquipmentListingScreen> {
   @override
   void initState() {
     super.initState();
-    _loadEquipment();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loadEquipment();
+    });
   }
 
   @override
@@ -86,13 +88,13 @@ class _EquipmentListingScreenState extends State<EquipmentListingScreen> {
               const SizedBox(height: 16),
               // Price Range
               Text(
-                'Price Range (\$/acre): ${_priceRange.start.round()} - ${_priceRange.end.round()}',
+                'Price Range (TSh/acre): ${_priceRange.start.round()} - ${_priceRange.end.round()}',
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               RangeSlider(
                 values: _priceRange,
                 min: 0,
-                max: 1000,
+                max: 100000,
                 divisions: 20,
                 labels: RangeLabels(
                   _priceRange.start.round().toString(),

@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
-import 'dart:io';
+import 'dart:typed_data';
+import 'dart:io' if (dart.library.html) 'dart:html';
 import '../../models/equipment_model.dart';
 import '../../providers/equipment_provider.dart';
 import '../../services/equipment_service.dart';
 import '../../widgets/custom_button.dart';
+import '../../constants/tanzanian_regions.dart';
 
 class EditEquipmentScreen extends StatefulWidget {
   final int equipmentId;
@@ -25,12 +28,12 @@ class _EditEquipmentScreenState extends State<EditEquipmentScreen> {
   final _nameController = TextEditingController();
   final _descriptionController = TextEditingController();
   final _priceController = TextEditingController();
-  final _locationController = TextEditingController();
 
   Equipment? _equipment;
   bool _isLoading = true;
   String _selectedType = 'Tractor';
-  File? _selectedImage;
+  String? _selectedLocation;
+  Uint8List? _selectedImageBytes;
   final ImagePicker _picker = ImagePicker();
   bool _isAvailable = true;
 
@@ -55,7 +58,6 @@ class _EditEquipmentScreenState extends State<EditEquipmentScreen> {
     _nameController.dispose();
     _descriptionController.dispose();
     _priceController.dispose();
-    _locationController.dispose();
     super.dispose();
   }
 
@@ -68,7 +70,7 @@ class _EditEquipmentScreenState extends State<EditEquipmentScreen> {
         _nameController.text = equipment.name;
         _descriptionController.text = equipment.description;
         _priceController.text = equipment.pricePerAcre.toString();
-        _locationController.text = equipment.location ?? '';
+        _selectedLocation = equipment.location;
         _selectedType = equipment.type;
         _isAvailable = equipment.isAvailable;
         _isLoading = false;
@@ -88,8 +90,9 @@ class _EditEquipmentScreenState extends State<EditEquipmentScreen> {
   Future<void> _pickImage() async {
     final XFile? image = await _picker.pickImage(source: ImageSource.gallery);
     if (image != null) {
+      final bytes = await image.readAsBytes();
       setState(() {
-        _selectedImage = File(image.path);
+        _selectedImageBytes = bytes;
       });
     }
   }
@@ -107,7 +110,7 @@ class _EditEquipmentScreenState extends State<EditEquipmentScreen> {
         description: _descriptionController.text.trim(),
         pricePerAcre: double.parse(_priceController.text),
         imageUrl: null, // In real app, upload image and get URL
-        location: _locationController.text.trim(),
+        location: _selectedLocation ?? '',
         isAvailable: _isAvailable,
       );
 
@@ -220,11 +223,11 @@ class _EditEquipmentScreenState extends State<EditEquipmentScreen> {
                       borderRadius: BorderRadius.circular(12),
                       color: Colors.grey[100],
                     ),
-                    child: _selectedImage != null
+                    child: _selectedImageBytes != null
                         ? ClipRRect(
                             borderRadius: BorderRadius.circular(12),
-                            child: Image.file(
-                              _selectedImage!,
+                            child: Image.memory(
+                              _selectedImageBytes!,
                               fit: BoxFit.cover,
                             ),
                           )
@@ -316,8 +319,9 @@ class _EditEquipmentScreenState extends State<EditEquipmentScreen> {
               TextFormField(
                 controller: _priceController,
                 decoration: const InputDecoration(
-                  labelText: 'Price per Acre (\$)',
+                  labelText: 'Price per Acre (TSh)',
                   prefixIcon: Icon(Icons.attach_money),
+                  hintText: 'Enter price in Tanzanian Shilling',
                 ),
                 keyboardType: TextInputType.number,
                 validator: (value) {
@@ -333,15 +337,26 @@ class _EditEquipmentScreenState extends State<EditEquipmentScreen> {
               ),
               const SizedBox(height: 16),
               // Location
-              TextFormField(
-                controller: _locationController,
+              DropdownButtonFormField<String>(
+                initialValue: _selectedLocation,
                 decoration: const InputDecoration(
-                  labelText: 'Location',
+                  labelText: 'Location (Region)',
                   prefixIcon: Icon(Icons.location_on),
                 ),
+                items: tanzanianRegions.map((region) {
+                  return DropdownMenuItem(
+                    value: region,
+                    child: Text(region),
+                  );
+                }).toList(),
+                onChanged: (value) {
+                  setState(() {
+                    _selectedLocation = value;
+                  });
+                },
                 validator: (value) {
                   if (value == null || value.isEmpty) {
-                    return 'Please enter location';
+                    return 'Please select a location';
                   }
                   return null;
                 },

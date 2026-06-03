@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import '../models/equipment_model.dart';
 import '../services/equipment_service.dart';
@@ -60,10 +62,11 @@ class EquipmentProvider with ChangeNotifier {
     required String description,
     required double pricePerAcre,
     String? imageUrl,
+    Uint8List? imageBytes,
     required String location,
   }) async {
     try {
-      final newEquipment = await _equipmentService.addEquipment(
+      var newEquipment = await _equipmentService.addEquipment(
         name: name,
         type: type,
         description: description,
@@ -71,6 +74,15 @@ class EquipmentProvider with ChangeNotifier {
         imageUrl: imageUrl,
         location: location,
       );
+
+      if (imageBytes != null && newEquipment.id != null) {
+        final uploadedImageUrl = await _equipmentService.uploadEquipmentImage(
+          newEquipment.id!,
+          imageBytes,
+        );
+        newEquipment = newEquipment.copyWith(imageUrl: uploadedImageUrl);
+      }
+
       _equipment.add(newEquipment);
       notifyListeners();
     } catch (e) {

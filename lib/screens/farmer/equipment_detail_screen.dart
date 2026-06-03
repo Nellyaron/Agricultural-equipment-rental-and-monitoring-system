@@ -118,7 +118,7 @@ class _EquipmentDetailScreenState extends State<EquipmentDetailScreen> {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'Price: \$${_equipment!.pricePerAcre.toStringAsFixed(2)} per acre',
+                      'Price: TSh ${_equipment!.pricePerAcre.toStringAsFixed(2)} per acre',
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
                         color: Theme.of(context).colorScheme.primary,
                         fontWeight: FontWeight.bold,

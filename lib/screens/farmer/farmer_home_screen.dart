@@ -11,6 +11,11 @@ class FarmerHomeScreen extends StatefulWidget {
 }
 
 class _FarmerHomeScreenState extends State<FarmerHomeScreen> {
+  static const Color primaryGreen = Color(0xFF2E7D32);
+  static const Color lightGreen = Color(0xFF4CAF50);
+  static const Color accentGreen = Color(0xFF66BB6A);
+  static const Color white = Color(0xFFFFFFFF);
+
   @override
   Widget build(BuildContext context) {
     final authProvider = Provider.of<AuthProvider>(context);
@@ -18,7 +23,9 @@ class _FarmerHomeScreenState extends State<FarmerHomeScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Farm Equipment Rental'),
+        title: const Text('Farm Equipment Rental', style: TextStyle(fontWeight: FontWeight.bold)),
+        backgroundColor: primaryGreen,
+        elevation: 0,
         actions: [
           IconButton(
             icon: const Icon(Icons.notifications),
@@ -35,35 +42,43 @@ class _FarmerHomeScreenState extends State<FarmerHomeScreen> {
           padding: EdgeInsets.zero,
           children: [
             UserAccountsDrawerHeader(
-              accountName: Text(user?.name ?? 'Farmer'),
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [primaryGreen, lightGreen],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+              ),
+              accountName: Text(user?.name ?? 'Farmer', style: const TextStyle(fontWeight: FontWeight.bold)),
               accountEmail: Text(user?.email ?? ''),
               currentAccountPicture: const CircleAvatar(
-                child: Icon(Icons.person),
+                backgroundColor: white,
+                child: Icon(Icons.person, color: primaryGreen, size: 40),
               ),
             ),
             ListTile(
-              leading: const Icon(Icons.home),
+              leading: const Icon(Icons.home, color: primaryGreen),
               title: const Text('Home'),
               onTap: () => context.go('/farmer/home'),
             ),
             ListTile(
-              leading: const Icon(Icons.agriculture),
+              leading: const Icon(Icons.agriculture, color: primaryGreen),
               title: const Text('Browse Equipment'),
               onTap: () => context.go('/farmer/equipment'),
             ),
             ListTile(
-              leading: const Icon(Icons.list),
+              leading: const Icon(Icons.list, color: primaryGreen),
               title: const Text('My Rentals'),
               onTap: () => context.go('/farmer/rentals'),
             ),
             ListTile(
-              leading: const Icon(Icons.person),
+              leading: const Icon(Icons.person, color: primaryGreen),
               title: const Text('Profile'),
               onTap: () => context.go('/farmer/profile'),
             ),
             const Divider(),
             ListTile(
-              leading: const Icon(Icons.logout),
+              leading: const Icon(Icons.logout, color: Color(0xFFD32F2F)),
               title: const Text('Logout'),
               onTap: () async {
                 await authProvider.logout();
@@ -75,131 +90,195 @@ class _FarmerHomeScreenState extends State<FarmerHomeScreen> {
           ],
         ),
       ),
-      body: Stack(
-        children: [
-          Container(
-            decoration: BoxDecoration(
-              image: DecorationImage(
-                image: NetworkImage('https://picsum.photos/800/600?random=1'),
-                fit: BoxFit.cover,
-              ),
-            ),
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [white, Color(0xFFF1F8F6)],
           ),
-          Container(
-            color: Colors.black.withOpacity(0.1),
-          ),
-          SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Welcome Banner
-                Card(
-                  color: Theme.of(context).colorScheme.primaryContainer,
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Welcome back, ${user?.name ?? 'Farmer'}!',
-                          style: Theme.of(context).textTheme.headlineSmall,
-                        ),
-                        const SizedBox(height: 8),
-                        const Text(
-                          'Find the perfect equipment for your farming needs.',
-                        ),
-                      ],
+        ),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Welcome Banner
+              Container(
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [primaryGreen, lightGreen],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: [
+                    BoxShadow(
+                      color: primaryGreen.withOpacity(0.3),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4),
                     ),
-                  ),
+                  ],
                 ),
-                const SizedBox(height: 24),
-                // Quick Stats
-                Container(
-                  color: Colors.white.withOpacity(0.8),
-                  padding: const EdgeInsets.all(8),
-                  child: Text(
-                    'Quick Stats',
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Row(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: Card(
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Column(
-                            children: [
-                              const Icon(Icons.agriculture, size: 32),
-                              const SizedBox(height: 8),
-                              const Text('Active Rentals'),
-                              Text(
-                                '2', // This would come from API
-                                style: Theme.of(context).textTheme.headlineSmall,
-                              ),
-                            ],
-                          ),
-                        ),
+                    Text(
+                      'Welcome back, ${user?.name ?? 'Farmer'}!',
+                      style: const TextStyle(
+                        color: white,
+                        fontSize: 24,
+                        fontWeight: FontWeight.bold,
                       ),
                     ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Card(
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Column(
-                            children: [
-                              const Icon(Icons.attach_money, size: 32),
-                              const SizedBox(height: 8),
-                              const Text('Total Spent'),
-                              Text(
-                                '\$1,250', // This would come from API
-                                style: Theme.of(context).textTheme.headlineSmall,
-                              ),
-                            ],
-                          ),
-                        ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Find the perfect equipment for your farming needs.',
+                      style: TextStyle(
+                        color: Color(0xFFE8F5E9),
+                        fontSize: 14,
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 24),
-                // Featured Equipment
-                Container(
-                  color: Colors.white.withOpacity(0.8),
-                  padding: const EdgeInsets.all(8),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        'Featured Equipment',
-                        style: Theme.of(context).textTheme.titleLarge,
-                      ),
-                      TextButton(
-                        onPressed: () => context.go('/farmer/equipment'),
-                        child: const Text('View All'),
-                      ),
-                    ],
+              ),
+              const SizedBox(height: 32),
+              // Quick Stats Title
+              const Text(
+                'Quick Stats',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  color: primaryGreen,
+                ),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: _buildStatCard(
+                      icon: Icons.agriculture,
+                      label: 'Active Rentals',
+                      value: '2',
+                      backgroundColor: const Color(0xFFE8F5E9),
+                      iconColor: lightGreen,
+                    ),
                   ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: _buildStatCard(
+                      icon: Icons.attach_money,
+                      label: 'Total Spent',
+                      value: 'TSh 1,250',
+                      backgroundColor: const Color(0xFFF0F4F0),
+                      iconColor: accentGreen,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 32),
+              // Featured Equipment Title
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'Featured Equipment',
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      color: primaryGreen,
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => context.go('/farmer/equipment'),
+                    child: const Text(
+                      'View All',
+                      style: TextStyle(color: primaryGreen, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              // Placeholder for featured equipment cards
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(24),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF1F8F6),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: lightGreen.withOpacity(0.3)),
                 ),
-                const SizedBox(height: 16),
-                // Placeholder for featured equipment cards
-                Container(
-                  color: Colors.white.withOpacity(0.8),
-                  padding: const EdgeInsets.all(8),
-                  child: const Text('Featured equipment will be loaded here...'),
+                child: const Text(
+                  'Featured equipment will be loaded here...',
+                  style: TextStyle(color: Color(0xFF757575), fontSize: 14),
+                  textAlign: TextAlign.center,
                 ),
-                // For now, just show a message. In real app, load from API
-              ],
-            ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      floatingActionButton: FloatingActionButton(
+        backgroundColor: primaryGreen,
+        onPressed: () => context.go('/farmer/equipment'),
+        child: const Icon(Icons.search, color: white),
+      ),
+    );
+  }
+
+  Widget _buildStatCard({
+    required IconData icon,
+    required String label,
+    required String value,
+    required Color backgroundColor,
+    required Color iconColor,
+  }) {
+    return Container(
+      decoration: BoxDecoration(
+        color: backgroundColor,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: lightGreen.withOpacity(0.2), width: 1),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.05),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => context.go('/farmer/equipment'),
-        child: const Icon(Icons.search),
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: white,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(icon, size: 32, color: iconColor),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 12,
+              color: Color(0xFF757575),
+              fontWeight: FontWeight.w500,
+            ),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 8),
+          Text(
+            value,
+            style: const TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.bold,
+              color: primaryGreen,
+            ),
+          ),
+        ],
       ),
     );
   }
