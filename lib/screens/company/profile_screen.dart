@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import '../../providers/auth_provider.dart';
 import '../../widgets/custom_button.dart';
+import '../../widgets/responsive_navigation.dart';
 
 class CompanyProfileScreen extends StatefulWidget {
   const CompanyProfileScreen({super.key});
@@ -63,28 +64,26 @@ class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
     const Color lightGreen = Color(0xFF4CAF50);
     const Color white = Color(0xFFFFFFFF);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Profile', style: TextStyle(fontWeight: FontWeight.bold)),
-        backgroundColor: primaryGreen,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: white),
-          onPressed: () => context.pop(),
-        ),
-        actions: [
-          if (_isEditing)
-            IconButton(
-              icon: const Icon(Icons.close),
-              onPressed: () => setState(() => _isEditing = false),
-            )
-          else
-            IconButton(
-              icon: const Icon(Icons.edit),
-              onPressed: () => setState(() => _isEditing = true),
-            ),
-        ],
-      ),
+    return ResponsiveNavigationLayout(
+      title: 'Profile',
+      items: const [
+        AppNavigationItem(label: 'Dashboard', icon: Icons.dashboard, route: '/company/dashboard'),
+        AppNavigationItem(label: 'Equipment', icon: Icons.agriculture, route: '/company/equipment'),
+        AppNavigationItem(label: 'Requests', icon: Icons.list, route: '/company/requests'),
+        AppNavigationItem(label: 'Profile', icon: Icons.person, route: '/company/profile'),
+      ],
+      actions: [
+        if (_isEditing)
+          IconButton(
+            icon: const Icon(Icons.close),
+            onPressed: () => setState(() => _isEditing = false),
+          )
+        else
+          IconButton(
+            icon: const Icon(Icons.edit),
+            onPressed: () => setState(() => _isEditing = true),
+          ),
+      ],
       body: Container(
         decoration: const BoxDecoration(
           gradient: LinearGradient(

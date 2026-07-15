@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../providers/locale_provider.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -10,10 +12,11 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   bool _notificationsEnabled = true;
   bool _darkMode = false;
-  String _language = 'English';
 
   @override
   Widget build(BuildContext context) {
+    final localeProvider = Provider.of<LocaleProvider>(context);
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Settings'),
@@ -48,36 +51,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
           // Language
           ListTile(
             title: const Text('Language'),
-            subtitle: Text(_language),
+            subtitle: Text(LocaleProvider.supportedLanguages[localeProvider.locale.languageCode] ?? 'English'),
             trailing: const Icon(Icons.arrow_forward_ios),
             onTap: () {
-              // Show language selection dialog
               showDialog(
                 context: context,
                 builder: (context) => AlertDialog(
                   title: const Text('Select Language'),
                   content: Column(
                     mainAxisSize: MainAxisSize.min,
-                    children: [
-                      ListTile(
-                        title: const Text('English'),
+                    children: LocaleProvider.supportedLanguages.entries.map((entry) {
+                      return ListTile(
+                        title: Text(entry.value),
                         onTap: () {
-                          setState(() {
-                            _language = 'English';
-                          });
+                          localeProvider.setLocale(Locale(entry.key));
                           Navigator.of(context).pop();
                         },
-                      ),
-                      ListTile(
-                        title: const Text('Spanish'),
-                        onTap: () {
-                          setState(() {
-                            _language = 'Spanish';
-                          });
-                          Navigator.of(context).pop();
-                        },
-                      ),
-                    ],
+                      );
+                    }).toList(),
                   ),
                 ),
               );

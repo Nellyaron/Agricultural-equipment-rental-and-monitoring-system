@@ -1,0 +1,15 @@
+﻿{
+    "value":  [
+                  {
+                      "device_id":  "ESPS",
+                      "latitude":  -6.77122,
+                      "longitude":  39.240228,
+                      "altitude_m":  4.2,
+                      "speed_kmph":  5.17,
+                      "satellites":  6,
+                      "hdop":  1.57,
+                      "updated_at":  "2026-07-10T15:25:43.772502+00:00"
+                  }
+              ],
+    "Count":  1
+}

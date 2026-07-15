@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
+import '../../models/rental_model.dart';
 import '../../providers/auth_provider.dart';
+import '../../services/supabase_rental_service.dart';
+import '../../services/supabase_service.dart';
+import '../../widgets/responsive_navigation.dart';
 
 class FarmerHomeScreen extends StatefulWidget {
   const FarmerHomeScreen({super.key});
@@ -16,80 +20,77 @@ class _FarmerHomeScreenState extends State<FarmerHomeScreen> {
   static const Color accentGreen = Color(0xFF66BB6A);
   static const Color white = Color(0xFFFFFFFF);
 
+  int _activeRentals = 0;
+  double _totalSpent = 0;
+  bool _isLoadingStats = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadStats();
+  }
+
+  Future<void> _loadStats() async {
+    try {
+      final currentUser = SupabaseService().currentUser;
+      if (currentUser?.id == null) {
+        return;
+      }
+      final rentalService = SupabaseRentalService();
+      final rentals = await rentalService.getFarmerRentals(currentUser!.id!);
+      final activeRentals = rentals.where((r) => r.status == RentalStatus.approved || r.status == RentalStatus.active).length;
+      final totalSpent = rentals
+          .where((r) => r.status != RentalStatus.cancelled)
+          .fold<double>(0, (sum, rental) => sum + rental.totalCost);
+      if (mounted) {
+        setState(() {
+          _activeRentals = activeRentals;
+          _totalSpent = totalSpent;
+          _isLoadingStats = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _isLoadingStats = false;
+        });
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final authProvider = Provider.of<AuthProvider>(context);
     final user = authProvider.user;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Farm Equipment Rental', style: TextStyle(fontWeight: FontWeight.bold)),
-        backgroundColor: primaryGreen,
-        elevation: 0,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.notifications),
-            onPressed: () => context.go('/notifications'),
-          ),
-          IconButton(
-            icon: const Icon(Icons.settings),
-            onPressed: () => context.go('/settings'),
-          ),
-        ],
-      ),
-      drawer: Drawer(
-        child: ListView(
-          padding: EdgeInsets.zero,
-          children: [
-            UserAccountsDrawerHeader(
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [primaryGreen, lightGreen],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-              ),
-              accountName: Text(user?.name ?? 'Farmer', style: const TextStyle(fontWeight: FontWeight.bold)),
-              accountEmail: Text(user?.email ?? ''),
-              currentAccountPicture: const CircleAvatar(
-                backgroundColor: white,
-                child: Icon(Icons.person, color: primaryGreen, size: 40),
-              ),
-            ),
-            ListTile(
-              leading: const Icon(Icons.home, color: primaryGreen),
-              title: const Text('Home'),
-              onTap: () => context.go('/farmer/home'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.agriculture, color: primaryGreen),
-              title: const Text('Browse Equipment'),
-              onTap: () => context.go('/farmer/equipment'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.list, color: primaryGreen),
-              title: const Text('My Rentals'),
-              onTap: () => context.go('/farmer/rentals'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.person, color: primaryGreen),
-              title: const Text('Profile'),
-              onTap: () => context.go('/farmer/profile'),
-            ),
-            const Divider(),
-            ListTile(
-              leading: const Icon(Icons.logout, color: Color(0xFFD32F2F)),
-              title: const Text('Logout'),
-              onTap: () async {
-                await authProvider.logout();
-                if (mounted) {
-                  context.go('/splash');
-                }
-              },
-            ),
-          ],
+    return ResponsiveNavigationLayout(
+      title: 'Farm Equipment Rental',
+      items: const [
+        AppNavigationItem(label: 'Home', icon: Icons.home, route: '/farmer/home'),
+        AppNavigationItem(label: 'Equipment', icon: Icons.agriculture, route: '/farmer/equipment'),
+        AppNavigationItem(label: 'Bookings', icon: Icons.list, route: '/farmer/rentals'),
+        AppNavigationItem(label: 'Profile', icon: Icons.person, route: '/farmer/profile'),
+      ],
+      actions: [
+        IconButton(
+          icon: const Icon(Icons.notifications),
+          onPressed: () => context.go('/notifications'),
         ),
-      ),
+        IconButton(
+          icon: const Icon(Icons.settings),
+          onPressed: () => context.go('/settings'),
+        ),
+        IconButton(
+          icon: const Icon(Icons.logout),
+          tooltip: 'Logout',
+          onPressed: () async {
+            await authProvider.logout();
+            if (mounted) {
+              context.go('/splash');
+            }
+          },
+        ),
+      ],
       body: Container(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
@@ -160,7 +161,7 @@ class _FarmerHomeScreenState extends State<FarmerHomeScreen> {
                     child: _buildStatCard(
                       icon: Icons.agriculture,
                       label: 'Active Rentals',
-                      value: '2',
+                      value: _isLoadingStats ? 'Loading...' : '$_activeRentals',
                       backgroundColor: const Color(0xFFE8F5E9),
                       iconColor: lightGreen,
                     ),
@@ -170,7 +171,7 @@ class _FarmerHomeScreenState extends State<FarmerHomeScreen> {
                     child: _buildStatCard(
                       icon: Icons.attach_money,
                       label: 'Total Spent',
-                      value: 'TSh 1,250',
+                      value: _isLoadingStats ? 'Loading...' : 'TSh ${_totalSpent.toStringAsFixed(2)}',
                       backgroundColor: const Color(0xFFF0F4F0),
                       iconColor: accentGreen,
                     ),

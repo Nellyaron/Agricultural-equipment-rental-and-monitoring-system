@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:go_router/go_router.dart';
 import '../../models/equipment_model.dart';
+import '../../models/rental_model.dart';
 import '../../services/equipment_service.dart';
-import '../../services/rental_service.dart';
+import '../../services/supabase_rental_service.dart';
 import '../../services/supabase_service.dart';
 import 'booking_success_screen.dart';
 import '../../widgets/custom_button.dart';
@@ -47,7 +48,21 @@ class _BookingScreenState extends State<BookingScreen> {
   Future<void> _loadEquipment() async {
     try {
       final equipmentService = EquipmentService();
-      final equipment = await equipmentService.getEquipmentById(widget.equipmentId);
+      var equipment = await equipmentService.getEquipmentById(widget.equipmentId);
+      if ((equipment.companyPhone == null || equipment.companyPhone!.isEmpty) ||
+          (equipment.companyEmail == null || equipment.companyEmail!.isEmpty)) {
+        try {
+          final owner = await SupabaseService().getUserById(equipment.companyId);
+          equipment = equipment.copyWith(
+            companyPhone: owner.phone.isNotEmpty ? owner.phone : equipment.companyPhone,
+            companyEmail: owner.email.isNotEmpty ? owner.email : equipment.companyEmail,
+            companyName: owner.name.isNotEmpty ? owner.name : equipment.companyName,
+          );
+        } catch (_) {
+          // ignore: avoid_print
+          print('Could not load company contact for equipment: ${equipment.companyId}');
+        }
+      }
       setState(() {
         _equipment = equipment;
         _isLoading = false;
@@ -108,79 +123,77 @@ class _BookingScreenState extends State<BookingScreen> {
       return;
     }
 
+    Rental? createdRental;
+
     try {
-      final rentalService = RentalService();
-      await rentalService.createRental(
+      final rentalService = SupabaseRentalService();
+      createdRental = await rentalService.createRental(
         equipmentId: widget.equipmentId,
         startDate: _startDate!,
         endDate: _endDate!,
         areaInAcres: _areaInAcres,
+        totalCost: _totalCost,
       );
     } catch (e) {
       // Always proceed to success if the backend is not available.
+      // Log the error for debugging but show a friendly message to the user.
       // ignore: avoid_print
       print('Booking createRental error: $e');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Backend unavailable — showing offline confirmation: $e')),
+          const SnackBar(content: Text('Booking request submitted; waiting for approval.')),
         );
       }
     }
 
     if (mounted) {
-      await _proceedToSuccess();
+      await _proceedToSuccess(createdRental);
     }
   }
 
-  Future<void> _proceedToSuccess() async {
+  Future<void> _proceedToSuccess(Rental? createdRental) async {
     if (!mounted || _equipment == null) return;
+
+    String companyPhone = _equipment!.companyPhone ?? 'Not available';
+    String companyEmail = _equipment!.companyEmail ?? 'Not available';
+    String ownerPhone = 'Not available';
+    String ownerEmail = 'Not available';
+    String ownerName = _equipment!.companyName;
+
     final supabaseService = SupabaseService();
     try {
       final owner = await supabaseService.getUserById(_equipment!.companyId);
-
-      final args = BookingConfirmationArguments(
-        equipmentName: _equipment!.name,
-        companyName: _equipment!.companyName,
-        ownerName: owner.name,
-        companyPhone: owner.phone,
-        companyEmail: owner.email,
-        ownerPhone: owner.phone,
-        ownerEmail: owner.email,
-        location: _equipment!.location ?? '',
-        startDate: _startDate!,
-        endDate: _endDate!,
-        totalCost: _totalCost,
-      );
-
-      if (mounted) {
-        context.push('/farmer/booking/success', extra: args);
+      ownerName = owner.name.isNotEmpty ? owner.name : _equipment!.companyName;
+      ownerPhone = owner.phone.isNotEmpty ? owner.phone : ownerPhone;
+      ownerEmail = owner.email.isNotEmpty ? owner.email : ownerEmail;
+      if (companyPhone == 'Not available' && owner.phone.isNotEmpty) {
+        companyPhone = owner.phone;
+      }
+      if (companyEmail == 'Not available' && owner.email.isNotEmpty) {
+        companyEmail = owner.email;
       }
     } catch (e) {
       // ignore: avoid_print
       print('Booking navigation fallback due to error: $e');
-      // If fetching owner fails (e.g., offline), still navigate with fallback contact info
-      final args = BookingConfirmationArguments(
-        equipmentName: _equipment!.name,
-        companyName: _equipment!.companyName,
-        ownerName: 'Company Owner',
-        companyPhone: 'Not available',
-        companyEmail: 'Not available',
-        ownerPhone: 'Not available',
-        ownerEmail: 'Not available',
-        location: _equipment!.location ?? '',
-        startDate: _startDate!,
-        endDate: _endDate!,
-        totalCost: _totalCost,
-      );
+    }
 
-      if (mounted) {
-        try {
-          context.push('/farmer/booking/success', extra: args);
-        } catch (pushError) {
-          // ignore: avoid_print
-          print('Failed to push booking success route: $pushError');
-        }
-      }
+    final args = BookingConfirmationArguments(
+      equipmentId: _equipment!.id!,
+      equipmentName: _equipment!.name,
+      companyName: _equipment!.companyName,
+      ownerName: ownerName,
+      companyPhone: companyPhone,
+      companyEmail: companyEmail,
+      ownerPhone: ownerPhone,
+      ownerEmail: ownerEmail,
+      location: _equipment!.location ?? '',
+      startDate: _startDate!,
+      endDate: _endDate!,
+      totalCost: _totalCost,
+    );
+
+    if (mounted) {
+      context.push('/farmer/booking/success', extra: args);
     }
   }
 

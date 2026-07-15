@@ -5,11 +5,13 @@ import '../models/equipment_model.dart';
 class EquipmentCard extends StatelessWidget {
   final Equipment equipment;
   final VoidCallback? onTap;
+  final VoidCallback? onLocationTap;
 
   const EquipmentCard({
     super.key,
     required this.equipment,
     this.onTap,
+    this.onLocationTap,
   });
 
   @override
@@ -21,6 +23,7 @@ class EquipmentCard extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // Equipment Image
               Container(

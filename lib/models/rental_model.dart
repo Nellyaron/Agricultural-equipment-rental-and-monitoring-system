@@ -1,4 +1,4 @@
-enum RentalStatus { pending, approved, active, completed, cancelled }
+enum RentalStatus { pending, approved, disapproved, active, completed, cancelled }
 
 class Rental {
   final int? id;
@@ -12,6 +12,10 @@ class Rental {
   final double totalCost;
   final RentalStatus status;
   final String? paymentStatus;
+  final String? farmerPhone;
+  final String? farmerEmail;
+  final String? companyPhone;
+  final String? companyEmail;
 
   Rental({
     this.id,
@@ -25,6 +29,10 @@ class Rental {
     required this.totalCost,
     required this.status,
     this.paymentStatus,
+    this.farmerPhone,
+    this.farmerEmail,
+    this.companyPhone,
+    this.companyEmail,
   });
 
   factory Rental.fromJson(Map<String, dynamic> json) {
@@ -78,6 +86,10 @@ class Rental {
       totalCost: parseDoubleSafe(json['total_cost']),
       status: _parseStatus(json['status'] ?? 'pending'),
       paymentStatus: json['payment_status'],
+      farmerPhone: json['farmer_phone'],
+      farmerEmail: json['farmer_email'],
+      companyPhone: json['company_phone'],
+      companyEmail: json['company_email'],
     );
   }
 
@@ -87,6 +99,8 @@ class Rental {
         return RentalStatus.pending;
       case 'approved':
         return RentalStatus.approved;
+      case 'disapproved':
+        return RentalStatus.disapproved;
       case 'active':
         return RentalStatus.active;
       case 'completed':
@@ -110,6 +124,10 @@ class Rental {
     double? totalCost,
     RentalStatus? status,
     String? paymentStatus,
+    String? farmerPhone,
+    String? farmerEmail,
+    String? companyPhone,
+    String? companyEmail,
   }) {
     return Rental(
       id: id ?? this.id,
@@ -123,6 +141,10 @@ class Rental {
       totalCost: totalCost ?? this.totalCost,
       status: status ?? this.status,
       paymentStatus: paymentStatus ?? this.paymentStatus,
+      farmerPhone: farmerPhone ?? this.farmerPhone,
+      farmerEmail: farmerEmail ?? this.farmerEmail,
+      companyPhone: companyPhone ?? this.companyPhone,
+      companyEmail: companyEmail ?? this.companyEmail,
     );
   }
 }

@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher_string.dart';
+import '../../config/google_maps_config.dart';
+import '../../models/device_location_model.dart';
+import '../../services/device_location_service.dart';
 
 class BookingConfirmationArguments {
+  final int equipmentId;
   final String equipmentName;
   final String companyName;
   final String ownerName;
@@ -15,6 +19,7 @@ class BookingConfirmationArguments {
   final double totalCost;
 
   BookingConfirmationArguments({
+    required this.equipmentId,
     required this.equipmentName,
     required this.companyName,
     required this.ownerName,
@@ -29,7 +34,7 @@ class BookingConfirmationArguments {
   });
 }
 
-class BookingSuccessScreen extends StatelessWidget {
+class BookingSuccessScreen extends StatefulWidget {
   final BookingConfirmationArguments arguments;
 
   const BookingSuccessScreen({
@@ -37,11 +42,99 @@ class BookingSuccessScreen extends StatelessWidget {
     required this.arguments,
   });
 
-  Future<void> _openGoogleMaps(String location) async {
-    final url = 'https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(location)}';
+  @override
+  State<BookingSuccessScreen> createState() => _BookingSuccessScreenState();
+}
+
+class _BookingSuccessScreenState extends State<BookingSuccessScreen> {
+  DeviceLocation? _deviceLocation;
+  bool _isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadDeviceLocation();
+  }
+
+  Future<void> _loadDeviceLocation() async {
+    setState(() {
+      _isLoading = true;
+    });
+    try {
+      final location = await DeviceLocationService().getLatestEquipmentLocation(widget.arguments.equipmentId);
+      setState(() {
+        _deviceLocation = location;
+      });
+    } finally {
+      setState(() {
+        _isLoading = false;
+      });
+    }
+  }
+
+  String? _buildMapUrl() {
+    if (_deviceLocation == null) return null;
+    final lat = _deviceLocation!.latitude;
+    final lng = _deviceLocation!.longitude;
+    final params = {
+      'center': '$lat,$lng',
+      'zoom': '16',
+      'size': '700x300',
+      'markers': 'icon:https://maps.google.com/mapfiles/ms/icons/green-dot.png|$lat,$lng',
+      'key': GoogleMapsConfig.apiKey,
+    };
+    return Uri.https('maps.googleapis.com', '/maps/api/staticmap', params).toString();
+  }
+
+  Future<void> _openGoogleMaps() async {
+    final locationQuery = _deviceLocation != null
+        ? '${_deviceLocation!.latitude},${_deviceLocation!.longitude}'
+        : widget.arguments.location;
+
+    if (locationQuery.isEmpty) return;
+    final encoded = Uri.encodeComponent(locationQuery);
+    final url = 'https://www.google.com/maps/search/?api=1&query=$encoded';
+    if (await canLaunchUrlString(url)) {
+      await launchUrlString(url);
+      return;
+    }
+
+    final fallbackUrl = 'https://www.google.com/maps/dir/?api=1&destination=$encoded';
+    if (await canLaunchUrlString(fallbackUrl)) {
+      await launchUrlString(fallbackUrl);
+    }
+  }
+
+  String _displayField(String? value) {
+    final trimmed = value?.trim();
+    return (trimmed != null && trimmed.isNotEmpty) ? trimmed : 'Not available';
+  }
+
+  bool _hasValue(String? value) {
+    final trimmed = value?.trim();
+    return trimmed != null && trimmed.isNotEmpty;
+  }
+
+  Future<void> _launchContactUrl(String url) async {
     if (await canLaunchUrlString(url)) {
       await launchUrlString(url);
     }
+  }
+
+  String _whatsappUrl(String phone) {
+    final digits = phone.replaceAll(RegExp(r'[^0-9+]'), '');
+    final message = Uri.encodeComponent('Hello, I would like information about the equipment booking.');
+    return 'https://wa.me/$digits?text=$message';
+  }
+
+  Future<void> _callPhone(String phone) async {
+    final trimmed = phone.trim();
+    await _launchContactUrl('tel:$trimmed');
+  }
+
+  Future<void> _sendEmail(String email) async {
+    final trimmed = email.trim();
+    await _launchContactUrl('mailto:$trimmed');
   }
 
   @override
@@ -75,7 +168,7 @@ class BookingSuccessScreen extends StatelessWidget {
                           ),
                     ),
                     const SizedBox(height: 8),
-                    const Text('Your booking has been confirmed. You can now contact the company owner and view the equipment location.'),
+                    const Text('Your booking request has been submitted and is waiting for company approval. You can still contact the company using the details below.'),
                   ],
                 ),
               ),
@@ -92,15 +185,15 @@ class BookingSuccessScreen extends StatelessWidget {
                       style: Theme.of(context).textTheme.titleLarge,
                     ),
                     const SizedBox(height: 16),
-                    Text('Equipment: ${arguments.equipmentName}'),
+                    Text('Equipment: ${widget.arguments.equipmentName}'),
                     const SizedBox(height: 8),
-                    Text('Company: ${arguments.companyName}'),
+                    Text('Company: ${widget.arguments.companyName}'),
                     const SizedBox(height: 8),
-                    Text('Start: ${arguments.startDate.toLocal().toString().split(' ').first}'),
+                    Text('Start: ${widget.arguments.startDate.toLocal().toString().split(' ').first}'),
                     const SizedBox(height: 8),
-                    Text('End: ${arguments.endDate.toLocal().toString().split(' ').first}'),
+                    Text('End: ${widget.arguments.endDate.toLocal().toString().split(' ').first}'),
                     const SizedBox(height: 8),
-                    Text('Total cost: TSh ${arguments.totalCost.toStringAsFixed(2)}'),
+                    Text('Total cost: TSh ${widget.arguments.totalCost.toStringAsFixed(2)}'),
                   ],
                 ),
               ),
@@ -122,11 +215,37 @@ class BookingSuccessScreen extends StatelessWidget {
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                     const SizedBox(height: 12),
-                    Text('Company: ${arguments.companyName}'),
+                    Text('Company: ${widget.arguments.companyName}'),
                     const SizedBox(height: 8),
-                    Text('Phone: ${arguments.companyPhone}'),
+                    Text('Phone: ${_displayField(widget.arguments.companyPhone)}'),
                     const SizedBox(height: 8),
-                    Text('Email: ${arguments.companyEmail}'),
+                    Text('Email: ${_displayField(widget.arguments.companyEmail)}'),
+                    const SizedBox(height: 12),
+                    if (_hasValue(widget.arguments.companyPhone) || _hasValue(widget.arguments.companyEmail))
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          if (_hasValue(widget.arguments.companyPhone))
+                            ElevatedButton.icon(
+                              icon: const Icon(Icons.call),
+                              label: const Text('Call'),
+                              onPressed: () => _callPhone(widget.arguments.companyPhone),
+                            ),
+                          if (_hasValue(widget.arguments.companyPhone))
+                            ElevatedButton.icon(
+                              icon: const Icon(Icons.chat),
+                              label: const Text('WhatsApp'),
+                              onPressed: () => _launchContactUrl(_whatsappUrl(widget.arguments.companyPhone)),
+                            ),
+                          if (_hasValue(widget.arguments.companyEmail))
+                            ElevatedButton.icon(
+                              icon: const Icon(Icons.email),
+                              label: const Text('Email'),
+                              onPressed: () => _sendEmail(widget.arguments.companyEmail),
+                            ),
+                        ],
+                      ),
                   ],
                 ),
               ),
@@ -143,11 +262,37 @@ class BookingSuccessScreen extends StatelessWidget {
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                     const SizedBox(height: 12),
-                    Text('Name: ${arguments.ownerName}'),
+                    Text('Name: ${widget.arguments.ownerName}'),
                     const SizedBox(height: 8),
-                    Text('Phone: ${arguments.ownerPhone}'),
+                    Text('Phone: ${_displayField(widget.arguments.ownerPhone)}'),
                     const SizedBox(height: 8),
-                    Text('Email: ${arguments.ownerEmail}'),
+                    Text('Email: ${_displayField(widget.arguments.ownerEmail)}'),
+                    const SizedBox(height: 12),
+                    if (_hasValue(widget.arguments.ownerPhone) || _hasValue(widget.arguments.ownerEmail))
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          if (_hasValue(widget.arguments.ownerPhone))
+                            ElevatedButton.icon(
+                              icon: const Icon(Icons.call),
+                              label: const Text('Call'),
+                              onPressed: () => _callPhone(widget.arguments.ownerPhone),
+                            ),
+                          if (_hasValue(widget.arguments.ownerPhone))
+                            ElevatedButton.icon(
+                              icon: const Icon(Icons.chat),
+                              label: const Text('WhatsApp'),
+                              onPressed: () => _launchContactUrl(_whatsappUrl(widget.arguments.ownerPhone)),
+                            ),
+                          if (_hasValue(widget.arguments.ownerEmail))
+                            ElevatedButton.icon(
+                              icon: const Icon(Icons.email),
+                              label: const Text('Email'),
+                              onPressed: () => _sendEmail(widget.arguments.ownerEmail),
+                            ),
+                        ],
+                      ),
                   ],
                 ),
               ),
@@ -158,52 +303,91 @@ class BookingSuccessScreen extends StatelessWidget {
               style: Theme.of(context).textTheme.titleLarge,
             ),
             const SizedBox(height: 16),
-            GestureDetector(
-              onTap: arguments.location.isNotEmpty
-                  ? () => _openGoogleMaps(arguments.location)
-                  : null,
-              child: Card(
-                clipBehavior: Clip.hardEdge,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
+            Card(
+              clipBehavior: Clip.hardEdge,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (_isLoading)
+                    Container(
+                      height: 200,
+                      color: Colors.grey.shade200,
+                      child: const Center(child: CircularProgressIndicator()),
+                    )
+                  else if (_deviceLocation != null)
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (GoogleMapsConfig.apiKey.isNotEmpty)
+                          Image.network(
+                            _buildMapUrl()!,
+                            height: 220,
+                            width: double.infinity,
+                            fit: BoxFit.cover,
+                            errorBuilder: (context, error, stackTrace) => Container(
+                              height: 220,
+                              color: Colors.grey.shade200,
+                              child: const Center(child: Icon(Icons.map_outlined, size: 48)),
+                            ),
+                          )
+                        else
+                          Container(
+                            height: 220,
+                            color: Colors.grey.shade200,
+                            child: const Center(
+                              child: Text(
+                                'Add a Google Maps API key in lib/config/google_maps_config.dart to view the map preview.',
+                                textAlign: TextAlign.center,
+                              ),
+                            ),
+                          ),
+                        Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('Latitude: ${_deviceLocation!.latitude.toStringAsFixed(6)}'),
+                              const SizedBox(height: 4),
+                              Text('Longitude: ${_deviceLocation!.longitude.toStringAsFixed(6)}'),
+                              const SizedBox(height: 8),
+                              if (_deviceLocation!.location != null && _deviceLocation!.location!.isNotEmpty)
+                                Text('Location: ${_deviceLocation!.location!}'),
+                              if (_deviceLocation!.recordedAt != null) ...[
+                                const SizedBox(height: 4),
+                                Text('Updated: ${_deviceLocation!.recordedAt!.toLocal()}'),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ],
+                    )
+                  else
                     Container(
                       height: 200,
                       color: Colors.grey.shade200,
                       child: Center(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            const Icon(
-                              Icons.map_outlined,
-                              size: 48,
-                              color: Colors.black54,
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              arguments.location.isNotEmpty
-                                  ? 'Tap to view on Google Maps'
-                                  : 'Location not available',
-                              style: const TextStyle(color: Colors.black54),
-                            ),
-                          ],
+                        child: Text(
+                          widget.arguments.location.isNotEmpty
+                              ? widget.arguments.location
+                              : 'No location data available yet',
+                          style: const TextStyle(color: Colors.black54),
+                          textAlign: TextAlign.center,
                         ),
                       ),
                     ),
-                    Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Text(
-                        arguments.location.isNotEmpty
-                            ? arguments.location
-                            : 'No location data available yet',
-                        style: Theme.of(context).textTheme.bodyLarge,
-                      ),
-                    ),
-                  ],
-                ),
+                ],
               ),
             ),
-            const SizedBox(height: 32),
+            const SizedBox(height: 24),
+            ElevatedButton.icon(
+              onPressed: (_deviceLocation != null || widget.arguments.location.isNotEmpty) ? _openGoogleMaps : null,
+              icon: const Icon(Icons.map),
+              label: const Text('Open Equipment in Google Maps'),
+              style: ElevatedButton.styleFrom(
+                minimumSize: const Size(double.infinity, 50),
+              ),
+            ),
+            const SizedBox(height: 16),
             ElevatedButton(
               onPressed: () {
                 Navigator.of(context).popUntil((route) => route.isFirst);

@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
+
 import '../../models/rental_model.dart';
-import '../../services/rental_service.dart';
+import '../../providers/auth_provider.dart';
+import '../../services/supabase_rental_service.dart';
+import '../../widgets/responsive_navigation.dart';
 
 class RentalRequestsScreen extends StatefulWidget {
   const RentalRequestsScreen({super.key});
@@ -21,8 +26,10 @@ class _RentalRequestsScreenState extends State<RentalRequestsScreen> {
 
   Future<void> _loadRequests() async {
     try {
-      final rentalService = RentalService();
-      final requests = await rentalService.getRentalRequests();
+      final rentalService = SupabaseRentalService();
+      final requests = await rentalService.getCompanyRentalRequests(
+        Provider.of<AuthProvider>(context, listen: false).user?.id ?? '',
+      );
       setState(() {
         _requests = requests;
         _isLoading = false;
@@ -41,8 +48,8 @@ class _RentalRequestsScreenState extends State<RentalRequestsScreen> {
 
   Future<void> _updateRequestStatus(int id, RentalStatus status) async {
     try {
-      final rentalService = RentalService();
-      await rentalService.updateRentalStatus(id, status);
+      final rentalService = SupabaseRentalService();
+      await rentalService.updateRentalStatus(id, status.toString().split('.').last);
       setState(() {
         final index = _requests.indexWhere((r) => r.id == id);
         if (index != -1) {
@@ -51,7 +58,7 @@ class _RentalRequestsScreenState extends State<RentalRequestsScreen> {
       });
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Request ${status.toString().split('.').last}')),
+          SnackBar(content: Text(status == RentalStatus.approved ? 'Booking approved' : 'Booking rejected')),
         );
       }
     } catch (e) {
@@ -65,10 +72,14 @@ class _RentalRequestsScreenState extends State<RentalRequestsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Rental Requests'),
-      ),
+    return ResponsiveNavigationLayout(
+      title: 'Rental Requests',
+      items: const [
+        AppNavigationItem(label: 'Dashboard', icon: Icons.dashboard, route: '/company/dashboard'),
+        AppNavigationItem(label: 'Equipment', icon: Icons.agriculture, route: '/company/equipment'),
+        AppNavigationItem(label: 'Requests', icon: Icons.list, route: '/company/requests'),
+        AppNavigationItem(label: 'Profile', icon: Icons.person, route: '/company/profile'),
+      ],
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : _requests.isEmpty
@@ -117,7 +128,13 @@ class _RentalRequestsScreenState extends State<RentalRequestsScreen> {
                                 ],
                               ),
                               const SizedBox(height: 8),
-                              Text('Farmer: ${request.farmerId}'), // In real app, get farmer name
+                              Text('Farmer: ${request.farmerId}'),
+                              if (request.farmerPhone != null || request.farmerEmail != null) ...[
+                                const SizedBox(height: 4),
+                                Text('Farmer Phone: ${request.farmerPhone ?? "Not provided"}'),
+                                const SizedBox(height: 2),
+                                Text('Farmer Email: ${request.farmerEmail ?? "Not provided"}'),
+                              ],
                               const SizedBox(height: 4),
                               Text(
                                 'Period: ${request.startDate.toString().split(' ')[0]} - ${request.endDate.toString().split(' ')[0]}',
@@ -147,15 +164,28 @@ class _RentalRequestsScreenState extends State<RentalRequestsScreen> {
                                     const SizedBox(width: 16),
                                     Expanded(
                                       child: OutlinedButton(
-                                        onPressed: () => _updateRequestStatus(request.id!, RentalStatus.cancelled),
+                                        onPressed: () => _updateRequestStatus(request.id!, RentalStatus.disapproved),
                                         style: OutlinedButton.styleFrom(
                                           foregroundColor: Colors.red,
                                         ),
-                                        child: const Text('Reject'),
+                                        child: const Text('Disapprove'),
                                       ),
                                     ),
                                   ],
                                 ),
+                              if (request.status != RentalStatus.pending) ...[
+                                const SizedBox(height: 16),
+                                SizedBox(
+                                  width: double.infinity,
+                                  child: ElevatedButton.icon(
+                                    onPressed: () => context.go(
+                                      '/equipment/${request.equipmentId}/location?name=${Uri.encodeComponent(request.equipmentName)}',
+                                    ),
+                                    icon: const Icon(Icons.location_on),
+                                    label: const Text('Track Equipment Location'),
+                                  ),
+                                ),
+                              ],
                             ],
                           ),
                         ),
@@ -172,6 +202,8 @@ class _RentalRequestsScreenState extends State<RentalRequestsScreen> {
         return Colors.orange;
       case RentalStatus.approved:
         return Colors.blue;
+      case RentalStatus.disapproved:
+        return Colors.red;
       case RentalStatus.active:
         return Colors.green;
       case RentalStatus.completed:

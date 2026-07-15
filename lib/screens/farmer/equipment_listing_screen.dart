@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import '../../providers/equipment_provider.dart';
 import '../../widgets/equipment_card.dart';
+import '../../widgets/responsive_navigation.dart';
 
 class EquipmentListingScreen extends StatefulWidget {
   const EquipmentListingScreen({super.key});
@@ -156,16 +157,20 @@ class _EquipmentListingScreenState extends State<EquipmentListingScreen> {
   Widget build(BuildContext context) {
     final equipmentProvider = Provider.of<EquipmentProvider>(context);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Browse Equipment'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.filter_list),
-            onPressed: _showFilters,
-          ),
-        ],
-      ),
+    return ResponsiveNavigationLayout(
+      title: 'Browse Equipment',
+      items: const [
+        AppNavigationItem(label: 'Home', icon: Icons.home, route: '/farmer/home'),
+        AppNavigationItem(label: 'Equipment', icon: Icons.agriculture, route: '/farmer/equipment'),
+        AppNavigationItem(label: 'Bookings', icon: Icons.list, route: '/farmer/rentals'),
+        AppNavigationItem(label: 'Profile', icon: Icons.person, route: '/farmer/profile'),
+      ],
+      actions: [
+        IconButton(
+          icon: const Icon(Icons.filter_list),
+          onPressed: _showFilters,
+        ),
+      ],
       body: Column(
         children: [
           // Search Bar

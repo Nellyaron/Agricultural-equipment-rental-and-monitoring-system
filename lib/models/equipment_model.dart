@@ -8,7 +8,10 @@ class Equipment {
   final bool isAvailable;
   final String companyId;
   final String companyName;
+  final String? companyPhone;
+  final String? companyEmail;
   final String? location;
+  final String? deviceId;
 
   Equipment({
     this.id,
@@ -20,7 +23,10 @@ class Equipment {
     required this.isAvailable,
     required this.companyId,
     required this.companyName,
+    this.companyPhone,
+    this.companyEmail,
     this.location,
+    this.deviceId,
   });
 
   factory Equipment.fromJson(Map<String, dynamic> json) {
@@ -39,6 +45,24 @@ class Equipment {
 
     companyName = json['company_name'] ?? companyName;
 
+    String? companyPhone;
+    String? companyEmail;
+    if (json['users'] != null) {
+      if (json['users'] is Map<String, dynamic>) {
+        companyPhone = json['users']['phone']?.toString();
+        companyEmail = json['users']['email']?.toString();
+      } else if (json['users'] is List && json['users'].isNotEmpty) {
+        final firstUser = json['users'][0];
+        if (firstUser is Map<String, dynamic>) {
+          companyPhone = firstUser['phone']?.toString();
+          companyEmail = firstUser['email']?.toString();
+        }
+      }
+    }
+
+    companyPhone = json['company_phone']?.toString() ?? companyPhone;
+    companyEmail = json['company_email']?.toString() ?? companyEmail;
+
     return Equipment(
       id: json['id'],
       name: json['name'],
@@ -49,7 +73,10 @@ class Equipment {
       isAvailable: json['is_available'],
       companyId: json['company_id'],
       companyName: companyName,
+      companyPhone: companyPhone,
+      companyEmail: companyEmail,
       location: json['location'],
+      deviceId: json['device_id'] ?? json['deviceId'] ?? json['tracker_id'] ?? json['trackerId'],
     );
   }
 
@@ -64,7 +91,10 @@ class Equipment {
       'is_available': isAvailable,
       'company_id': companyId,
       'company_name': companyName,
+      'company_phone': companyPhone,
+      'company_email': companyEmail,
       'location': location,
+      'device_id': deviceId,
     };
   }
 
@@ -78,7 +108,10 @@ class Equipment {
     bool? isAvailable,
     String? companyId,
     String? companyName,
+    String? companyPhone,
+    String? companyEmail,
     String? location,
+    String? deviceId,
   }) {
     return Equipment(
       id: id ?? this.id,
@@ -90,7 +123,10 @@ class Equipment {
       isAvailable: isAvailable ?? this.isAvailable,
       companyId: companyId ?? this.companyId,
       companyName: companyName ?? this.companyName,
+      companyPhone: companyPhone ?? this.companyPhone,
+      companyEmail: companyEmail ?? this.companyEmail,
       location: location ?? this.location,
+      deviceId: deviceId ?? this.deviceId,
     );
   }
 }

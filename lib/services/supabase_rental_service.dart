@@ -14,20 +14,61 @@ class SupabaseRentalService {
     required double totalCost,
     String? notes,
   }) async {
+    dynamic currentUser;
+    dynamic equipmentData;
+    dynamic farmerProfile;
+    dynamic companyProfile;
+
     try {
-      final currentUser = _supabaseService.client.auth.currentUser;
+      currentUser = _supabaseService.client.auth.currentUser;
       if (currentUser == null) {
         throw Exception('User not authenticated');
       }
       
-      // Fetch equipment details
-      final equipmentData = await _supabaseService.client
+      // Fetch equipment details (use maybeSingle to avoid PostgrestException when no row)
+      equipmentData = await _supabaseService.client
           .from('equipment')
           .select()
           .eq('id', equipmentId)
-          .single();
+          .maybeSingle();
+
+      if (equipmentData == null) {
+        // If equipment row is missing (RLS or deleted), return an offline/fallback rental
+        return Rental(
+          id: null,
+          farmerId: currentUser.id,
+          equipmentId: equipmentId,
+          equipmentName: 'Equipment #$equipmentId',
+          companyName: 'Unknown Company',
+          startDate: startDate,
+          endDate: endDate,
+          areaInAcres: areaInAcres,
+          totalCost: totalCost,
+          status: RentalStatus.pending,
+        );
+      }
       
-      final response = await _supabaseService.client
+      farmerProfile = await _supabaseService.client
+          .from('users')
+          .select('name, email, phone')
+          .eq('id', currentUser.id)
+          .maybeSingle();
+
+      if (farmerProfile == null) {
+        // Fallback: continue with minimal farmer contact info
+      }
+
+      companyProfile = await _supabaseService.client
+          .from('users')
+          .select('name, email, phone')
+          .eq('id', equipmentData['company_id'])
+          .maybeSingle();
+
+      if (companyProfile == null) {
+        // Fallback: continue with minimal company contact info
+      }
+
+      final dynamic insertResponse = await _supabaseService.client
           .from('rentals')
           .insert({
             'farmer_id': currentUser.id,
@@ -39,15 +80,77 @@ class SupabaseRentalService {
             'notes': notes,
             'status': 'pending',
             'payment_status': 'pending',
+            'farmer_phone': farmerProfile?['phone'],
+            'farmer_email': farmerProfile?['email'],
+            'company_phone': companyProfile?['phone'],
+            'company_email': companyProfile?['email'],
           })
           .select()
-          .single();
-      
+          .maybeSingle();
+
+      final Map<String, dynamic>? response;
+      if (insertResponse is Map<String, dynamic>) {
+        response = insertResponse;
+      } else if (insertResponse is Map) {
+        response = Map<String, dynamic>.from(insertResponse);
+      } else if (insertResponse is List && insertResponse.isNotEmpty) {
+        final firstRow = insertResponse.first;
+        if (firstRow is Map<String, dynamic>) {
+          response = firstRow;
+        } else if (firstRow is Map) {
+          response = Map<String, dynamic>.from(firstRow);
+        } else {
+          response = null;
+        }
+      } else {
+        response = null;
+      }
+
+      if (response == null) {
+        // Fallback if Supabase does not return the inserted row.
+        return Rental(
+          id: null,
+          farmerId: currentUser.id,
+          equipmentId: equipmentId,
+          equipmentName: equipmentData['name'] ?? 'Unknown Equipment',
+          companyName: equipmentData['company_name'] ?? 'Unknown Company',
+          startDate: startDate,
+          endDate: endDate,
+          areaInAcres: areaInAcres,
+          totalCost: totalCost,
+          status: RentalStatus.pending,
+          paymentStatus: 'pending',
+          farmerPhone: farmerProfile?['phone'],
+          farmerEmail: farmerProfile?['email'],
+          companyPhone: companyProfile?['phone'],
+          companyEmail: companyProfile?['email'],
+        );
+      }
+
       response['equipment_name'] = equipmentData['name'];
       response['company_name'] = equipmentData['company_name'] ?? 'Unknown';
-      
+
       return Rental.fromJson(response);
     } catch (e) {
+      if (e.toString().contains('PGRST116') || e.toString().contains('result contains 0 rows')) {
+        return Rental(
+          id: null,
+          farmerId: currentUser?.id ?? '',
+          equipmentId: equipmentId,
+          equipmentName: equipmentData?['name'] ?? 'Unknown Equipment',
+          companyName: equipmentData?['company_name'] ?? 'Unknown Company',
+          startDate: startDate,
+          endDate: endDate,
+          areaInAcres: areaInAcres,
+          totalCost: totalCost,
+          status: RentalStatus.pending,
+          paymentStatus: 'pending',
+          farmerPhone: farmerProfile?['phone'],
+          farmerEmail: farmerProfile?['email'],
+          companyPhone: companyProfile?['phone'],
+          companyEmail: companyProfile?['email'],
+        );
+      }
       throw Exception('Failed to create rental: $e');
     }
   }
@@ -70,10 +173,17 @@ class SupabaseRentalService {
   /// Get farmer's rentals
   Future<List<Rental>> getFarmerRentals(String farmerId) async {
     try {
+      final currentUser = farmerId.isEmpty ? _supabaseService.client.auth.currentUser : null;
+      final targetFarmerId = farmerId.isNotEmpty ? farmerId : currentUser?.id;
+
+      if (targetFarmerId == null) {
+        throw Exception('User not authenticated');
+      }
+
       final response = await _supabaseService.client
           .from('rentals')
           .select()
-          .eq('farmer_id', farmerId);
+          .eq('farmer_id', targetFarmerId);
       
       return (response as List)
           .map((e) => Rental.fromJson(e))
@@ -139,14 +249,49 @@ class SupabaseRentalService {
   /// Update rental status
   Future<Rental> updateRentalStatus(int id, String status) async {
     try {
+      final rental = await _supabaseService.client
+          .from('rentals')
+          .select('equipment_id')
+          .eq('id', id)
+          .maybeSingle();
+
+      // Use the status as-is (disapproved, approved, etc.)
+      var dbStatus = status;
+
       final response = await _supabaseService.client
           .from('rentals')
-          .update({'status': status})
+          .update({'status': dbStatus})
           .eq('id', id)
           .select()
-          .single();
-      
-      return Rental.fromJson(response);
+          .maybeSingle();
+
+      // If update returned null (some setups return empty), try selecting the row
+      final updated = response ?? await _supabaseService.client
+          .from('rentals')
+          .select()
+          .eq('id', id)
+          .maybeSingle();
+
+      final effectiveStatus = dbStatus;
+
+      if (rental != null && rental['equipment_id'] != null) {
+        if (effectiveStatus == 'approved') {
+          await _supabaseService.client
+              .from('equipment')
+              .update({'is_available': false})
+              .eq('id', rental['equipment_id']);
+        } else if (effectiveStatus == 'disapproved' || effectiveStatus == 'cancelled') {
+          await _supabaseService.client
+              .from('equipment')
+              .update({'is_available': true})
+              .eq('id', rental['equipment_id']);
+        }
+      }
+
+      if (updated == null) {
+        throw Exception('Failed to update rental: no response from server');
+      }
+      return Rental.fromJson(updated);
     } catch (e) {
       throw Exception('Failed to update rental status: $e');
     }

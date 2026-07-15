@@ -86,6 +86,12 @@ class RentalCard extends StatelessWidget {
                     ),
                 ],
               ),
+              if (rental.companyPhone != null || rental.companyEmail != null) ...[
+                const SizedBox(height: 8),
+                Text('Company Phone: ${rental.companyPhone ?? "Not provided"}'),
+                const SizedBox(height: 2),
+                Text('Company Email: ${rental.companyEmail ?? "Not provided"}'),
+              ],
             ],
           ),
         ),
@@ -99,6 +105,8 @@ class RentalCard extends StatelessWidget {
         return Colors.orange;
       case RentalStatus.approved:
         return Colors.blue;
+      case RentalStatus.disapproved:
+        return Colors.red;
       case RentalStatus.active:
         return Colors.green;
       case RentalStatus.completed:

@@ -1,0 +1,126 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../models/rental_model.dart';
+import '../../providers/auth_provider.dart';
+import '../../services/supabase_rental_service.dart';
+
+class NotificationsScreen extends StatefulWidget {
+  const NotificationsScreen({super.key});
+
+  @override
+  State<NotificationsScreen> createState() => _NotificationsScreenState();
+}
+
+class _NotificationsScreenState extends State<NotificationsScreen> {
+  List<Rental> _pendingRequests = [];
+  bool _isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadNotifications();
+  }
+
+  Future<void> _loadNotifications() async {
+    try {
+      final authProvider = Provider.of<AuthProvider>(context, listen: false);
+      final user = authProvider.user;
+      if (user?.id != null) {
+        final service = SupabaseRentalService();
+        final requests = await service.getCompanyRentalRequests(user!.id!);
+        setState(() {
+          _pendingRequests = requests.where((r) => r.status == RentalStatus.pending).toList();
+          _isLoading = false;
+        });
+        return;
+      }
+      setState(() {
+        _pendingRequests = [];
+        _isLoading = false;
+      });
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isLoading = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to load notifications: $e')),
+        );
+      }
+    }
+  }
+
+  Future<void> _handleDecision(int rentalId, RentalStatus status) async {
+    try {
+      final service = SupabaseRentalService();
+      await service.updateRentalStatus(
+        rentalId,
+        status == RentalStatus.disapproved ? 'disapproved' : 'approved',
+      );
+      await _loadNotifications();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(status == RentalStatus.approved ? 'Rental approved' : 'Rental disapproved')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to update request: $e')),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Notifications'),
+      ),
+      body: _isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : _pendingRequests.isEmpty
+              ? const Center(child: Text('No pending rental requests'))
+              : ListView.separated(
+                  padding: const EdgeInsets.all(16),
+                  itemCount: _pendingRequests.length,
+                  separatorBuilder: (_, __) => const SizedBox(height: 12),
+                  itemBuilder: (context, index) {
+                    final request = _pendingRequests[index];
+                    return Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(request.equipmentName, style: Theme.of(context).textTheme.titleMedium),
+                            const SizedBox(height: 8),
+                            Text('Farmer: ${request.farmerId}'),
+                            const SizedBox(height: 4),
+                            Text('Period: ${request.startDate.toString().split(' ')[0]} - ${request.endDate.toString().split(' ')[0]}'),
+                            const SizedBox(height: 12),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: ElevatedButton(
+                                    onPressed: () => _handleDecision(request.id!, RentalStatus.approved),
+                                    child: const Text('Approve'),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: OutlinedButton(
+                                    onPressed: () => _handleDecision(request.id!, RentalStatus.disapproved),
+                                    child: const Text('Disapprove'),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+    );
+  }
+}

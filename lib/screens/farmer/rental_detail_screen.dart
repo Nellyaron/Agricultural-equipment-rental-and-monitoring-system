@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import '../../models/rental_model.dart';
-import '../../services/rental_service.dart';
+import '../../services/supabase_rental_service.dart';
+import '../../services/supabase_service.dart';
 
 class RentalDetailScreen extends StatefulWidget {
   final int rentalId;
@@ -27,8 +29,36 @@ class _RentalDetailScreenState extends State<RentalDetailScreen> {
 
   Future<void> _loadRental() async {
     try {
-      final rentalService = RentalService();
+      final rentalService = SupabaseRentalService();
       final rental = await rentalService.getRentalById(widget.rentalId);
+      // If company contact info is missing in the rental row, try fetching from the company user record
+      if ((rental.companyPhone == null || rental.companyEmail == null) || rental.companyPhone == '' && rental.companyEmail == '') {
+        try {
+          final equipmentResp = await SupabaseService().client
+              .from('equipment')
+              .select('company_id, company_name')
+              .eq('id', rental.equipmentId)
+              .maybeSingle();
+
+          if (equipmentResp != null && equipmentResp['company_id'] != null) {
+            final companyId = equipmentResp['company_id'];
+            final owner = await SupabaseService().getUserById(companyId);
+            final updatedRental = rental.copyWith(
+              companyPhone: owner.phone,
+              companyEmail: owner.email,
+              companyName: owner.name ?? rental.companyName,
+            );
+            setState(() {
+              _rental = updatedRental;
+              _isLoading = false;
+            });
+            return;
+          }
+        } catch (_) {
+          // ignore and fall back to showing rental as-is
+        }
+      }
+
       setState(() {
         _rental = rental;
         _isLoading = false;
@@ -88,6 +118,12 @@ class _RentalDetailScreenState extends State<RentalDetailScreen> {
                     ),
                     const SizedBox(height: 8),
                     Text('Company: ${_rental!.companyName}'),
+                    if (_rental!.companyPhone != null || _rental!.companyEmail != null) ...[
+                      const SizedBox(height: 8),
+                      Text('Company Phone: ${_rental!.companyPhone ?? "Not provided"}'),
+                      const SizedBox(height: 4),
+                      Text('Company Email: ${_rental!.companyEmail ?? "Not provided"}'),
+                    ],
                   ],
                 ),
               ),
@@ -167,7 +203,7 @@ class _RentalDetailScreenState extends State<RentalDetailScreen> {
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Text(
-                            _rental!.status.toString().split('.').last.toUpperCase(),
+                            _getStatusLabel(_rental!.status),
                             style: const TextStyle(
                               color: Colors.white,
                               fontSize: 12,
@@ -191,10 +227,38 @@ class _RentalDetailScreenState extends State<RentalDetailScreen> {
                 ),
               ),
             ),
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: () => context.go(
+                  '/equipment/${_rental!.equipmentId}/location?name=${Uri.encodeComponent(_rental!.equipmentName)}',
+                ),
+                icon: const Icon(Icons.location_on),
+                label: const Text('View Current Equipment Location'),
+              ),
+            ),
           ],
         ),
       ),
     );
+  }
+
+  String _getStatusLabel(RentalStatus status) {
+    switch (status) {
+      case RentalStatus.pending:
+        return 'WAITING FOR APPROVAL';
+      case RentalStatus.approved:
+        return 'APPROVED';
+      case RentalStatus.disapproved:
+        return 'DISAPPROVED';
+      case RentalStatus.active:
+        return 'ACTIVE';
+      case RentalStatus.completed:
+        return 'COMPLETED';
+      case RentalStatus.cancelled:
+        return 'CANCELLED';
+    }
   }
 
   Color _getStatusColor(RentalStatus status) {
@@ -203,6 +267,8 @@ class _RentalDetailScreenState extends State<RentalDetailScreen> {
         return Colors.orange;
       case RentalStatus.approved:
         return Colors.blue;
+      case RentalStatus.disapproved:
+        return Colors.red;
       case RentalStatus.active:
         return Colors.green;
       case RentalStatus.completed:

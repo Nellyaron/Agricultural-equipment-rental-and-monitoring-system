@@ -22,13 +22,21 @@ class User {
   });
 
   factory User.fromJson(Map<String, dynamic> json) {
+    String? parseStringField(List<String> keys) {
+      for (final key in keys) {
+        final value = json[key];
+        if (value != null) return value.toString();
+      }
+      return null;
+    }
+
     return User(
       id: json['id'],
-      name: json['name'],
-      email: json['email'],
-      phone: json['phone'],
-      location: json['location'],
-      businessLicenseNumber: json['business_license_number'],
+      name: parseStringField(['name', 'full_name', 'company_name']) ?? '',
+      email: parseStringField(['email', 'email_address', 'Email']) ?? '',
+      phone: parseStringField(['phone', 'phone_number', 'contact_phone']) ?? '',
+      location: parseStringField(['location', 'city', 'address']),
+      businessLicenseNumber: parseStringField(['business_license_number', 'businessLicenseNumber']),
       role: json['role'] == 'farmer' ? UserRole.farmer : UserRole.company,
       token: json['token'],
     );

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/locale_provider.dart';
 import '../../models/user_model.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -22,119 +23,81 @@ class _SplashScreenState extends State<SplashScreen> {
     final authProvider = Provider.of<AuthProvider>(context, listen: false);
     await authProvider.checkAuthStatus();
 
-    if (mounted) {
-      if (authProvider.isLoggedIn) {
-        final user = authProvider.user;
-        if (user?.role == UserRole.farmer) {
-          context.go('/farmer/home');
-        } else {
-          context.go('/company/dashboard');
-        }
+    if (mounted && authProvider.isLoggedIn) {
+      final user = authProvider.user;
+      if (user?.role == UserRole.farmer) {
+        context.go('/farmer/home');
       } else {
-        // Show role selection after a delay
-        Future.delayed(const Duration(seconds: 2), () {
-          if (mounted) {
-            _showRoleSelectionDialog();
-          }
-        });
+        context.go('/company/dashboard');
       }
     }
   }
 
-  void _showRoleSelectionDialog() {
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) => AlertDialog(
-        backgroundColor: const Color(0xFFFFFFFF),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text(
-          'Welcome to Agricultural Equipment Rental',
-          style: TextStyle(
-            color: Color(0xFF2E7D32),
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        content: const Text(
-          'Are you a farmer looking to rent equipment or a company listing equipment?',
-          style: TextStyle(color: Color(0xFF424242)),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              Navigator.of(context).pop();
-              context.go('/register/farmer');
-            },
-            child: const Text(
-              'I\'m a Farmer',
-              style: TextStyle(
-                  color: Color(0xFF2E7D32), fontWeight: FontWeight.w600),
-            ),
-          ),
-          TextButton(
-            onPressed: () {
-              Navigator.of(context).pop();
-              context.go('/register/company');
-            },
-            child: const Text(
-              'I\'m a Company',
-              style: TextStyle(
-                  color: Color(0xFF2E7D32), fontWeight: FontWeight.w600),
-            ),
-          ),
-          TextButton(
-            onPressed: () {
-              Navigator.of(context).pop();
-              context.go('/login');
-            },
-            child: const Text(
-              'Already have an account',
-              style: TextStyle(
-                  color: Color(0xFF2E7D32), fontWeight: FontWeight.w600),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
     const Color primaryGreen = Color(0xFF2E7D32);
-    const Color lightGreen = Color(0xFF4CAF50);
+    const Color darkGreen = Color(0xFF1B5E20);
     const Color white = Color(0xFFFFFFFF);
+
+    final localeProvider = Provider.of<LocaleProvider>(context);
 
     return Scaffold(
       body: Container(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [primaryGreen, lightGreen],
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFF0B3D02), Color(0xFF196F0F), Color(0xFF6FBF55)],
           ),
         ),
         child: Stack(
           children: [
             Positioned.fill(
-              child: Image.asset(
-                'assets/images/frontpage.png',
-                fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) {
-                  return Container(
-                    decoration: const BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [primaryGreen, lightGreen],
-                      ),
-                    ),
-                  );
-                },
+              child: Container(
+                decoration: BoxDecoration(
+                  gradient: RadialGradient(
+                    center: const Alignment(-0.5, -0.8),
+                    radius: 1.4,
+                    colors: [Colors.white.withOpacity(0.08), Colors.transparent],
+                  ),
+                ),
               ),
             ),
-            Positioned.fill(
-              child: Container(
-                color: Colors.black.withOpacity(0.4),
+            Positioned(
+              top: 56,
+              right: 24,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    localeProvider.text('select_language') + ':',
+                    style: const TextStyle(color: white, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(width: 12),
+                  DropdownButton<String>(
+                    value: localeProvider.locale.languageCode,
+                    dropdownColor: darkGreen,
+                    style: const TextStyle(color: white),
+                    underline: Container(
+                      height: 2,
+                      color: white,
+                    ),
+                    items: LocaleProvider.supportedLanguages.entries
+                        .map(
+                          (entry) => DropdownMenuItem(
+                            value: entry.key,
+                            child: Text(entry.value),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (value) {
+                      if (value != null) {
+                        localeProvider.setLocale(Locale(value));
+                      }
+                    },
+                  ),
+                ],
               ),
             ),
             Center(
@@ -144,44 +107,72 @@ class _SplashScreenState extends State<SplashScreen> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Container(
-                      padding: const EdgeInsets.all(20),
+                      padding: const EdgeInsets.all(24),
                       decoration: BoxDecoration(
-                        color: white.withOpacity(0.95),
-                        borderRadius: BorderRadius.circular(20),
+                        color: white.withOpacity(0.96),
+                        borderRadius: BorderRadius.circular(24),
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black.withOpacity(0.2),
-                            blurRadius: 20,
-                            offset: const Offset(0, 10),
+                            color: Colors.black.withOpacity(0.18),
+                            blurRadius: 24,
+                            offset: const Offset(0, 12),
                           ),
                         ],
                       ),
-                      child: const Icon(
-                        Icons.agriculture,
-                        size: 80,
-                        color: primaryGreen,
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-                    Text(
-                      'Agricultural Equipment Rental',
-                      style:
-                          Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                color: white,
-                                fontWeight: FontWeight.bold,
+                      child: Column(
+                        children: [
+                          Icon(
+                            Icons.agriculture_rounded,
+                            size: 86,
+                            color: primaryGreen,
+                          ),
+                          const SizedBox(height: 24),
+                          Text(
+                            localeProvider.text('welcome_title'),
+                            style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                                  color: darkGreen,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            localeProvider.text('welcome_description'),
+                            style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                                  color: Colors.grey.shade800,
+                                ),
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 32),
+                          Wrap(
+                            spacing: 12,
+                            runSpacing: 12,
+                            alignment: WrapAlignment.center,
+                            children: [
+                              ElevatedButton(
+                                onPressed: () {
+                                  context.go('/register/farmer');
+                                },
+                                child: Text(localeProvider.text('im_farmer')),
                               ),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 48),
-                    Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: white.withOpacity(0.2),
-                        borderRadius: BorderRadius.circular(50),
-                      ),
-                      child: const CircularProgressIndicator(
-                        valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                        strokeWidth: 3,
+                              ElevatedButton(
+                                onPressed: () {
+                                  context.go('/register/company');
+                                },
+                                child: Text(localeProvider.text('im_company')),
+                              ),
+                              TextButton(
+                                onPressed: () {
+                                  context.go('/login');
+                                },
+                                child: Text(
+                                  localeProvider.text('already_have_account'),
+                                  style: TextStyle(color: primaryGreen),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
                       ),
                     ),
                   ],

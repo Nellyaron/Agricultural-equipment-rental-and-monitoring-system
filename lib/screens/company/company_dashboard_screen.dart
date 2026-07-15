@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
+import '../../models/rental_model.dart';
 import '../../providers/auth_provider.dart';
+import '../../services/supabase_rental_service.dart';
+import '../../services/supabase_service.dart';
+import '../../widgets/responsive_navigation.dart';
 
 class CompanyDashboardScreen extends StatefulWidget {
   const CompanyDashboardScreen({super.key});
@@ -18,90 +22,77 @@ class _CompanyDashboardScreenState extends State<CompanyDashboardScreen> {
   static const Color darkGreen = Color(0xFF1B5E20);
   static const Color white = Color(0xFFFFFFFF);
 
+  int _activeRentals = 0;
+  double _totalEarnings = 0;
+  bool _isLoadingStats = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadStats();
+  }
+
+  Future<void> _loadStats() async {
+    try {
+      final currentUser = SupabaseService().currentUser;
+      if (currentUser?.id == null) {
+        return;
+      }
+      final rentalService = SupabaseRentalService();
+      final requests = await rentalService.getCompanyRentalRequests(currentUser!.id!);
+      final activeRentals = requests.where((r) => r.status == RentalStatus.approved || r.status == RentalStatus.active).length;
+      final totalEarnings = requests
+          .where((r) => r.status == RentalStatus.approved || r.status == RentalStatus.active || r.status == RentalStatus.completed)
+          .fold<double>(0, (sum, rental) => sum + rental.totalCost);
+      if (mounted) {
+        setState(() {
+          _activeRentals = activeRentals;
+          _totalEarnings = totalEarnings;
+          _isLoadingStats = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _isLoadingStats = false;
+        });
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final authProvider = Provider.of<AuthProvider>(context);
     final user = authProvider.user;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Company Dashboard', style: TextStyle(fontWeight: FontWeight.bold)),
-        backgroundColor: primaryGreen,
-        elevation: 0,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.notifications),
-            onPressed: () => context.go('/notifications'),
-          ),
-          IconButton(
-            icon: const Icon(Icons.settings),
-            onPressed: () => context.go('/settings'),
-          ),
-        ],
-      ),
-      drawer: Drawer(
-        child: ListView(
-          padding: EdgeInsets.zero,
-          children: [
-            UserAccountsDrawerHeader(
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [primaryGreen, lightGreen],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-              ),
-              accountName: Text(user?.name ?? 'Company', style: const TextStyle(fontWeight: FontWeight.bold)),
-              accountEmail: Text(user?.email ?? ''),
-              currentAccountPicture: const CircleAvatar(
-                backgroundColor: white,
-                child: Icon(Icons.business, color: primaryGreen, size: 40),
-              ),
-            ),
-            ListTile(
-              leading: const Icon(Icons.dashboard, color: primaryGreen),
-              title: const Text('Dashboard'),
-              onTap: () => context.go('/company/dashboard'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.agriculture, color: primaryGreen),
-              title: const Text('My Equipment'),
-              onTap: () => context.go('/company/equipment'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.add, color: primaryGreen),
-              title: const Text('Add Equipment'),
-              onTap: () => context.go('/company/equipment/add'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.list, color: primaryGreen),
-              title: const Text('Rental Requests'),
-              onTap: () => context.go('/company/requests'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.attach_money, color: primaryGreen),
-              title: const Text('Earnings'),
-              onTap: () => context.go('/company/earnings'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.person, color: primaryGreen),
-              title: const Text('Profile'),
-              onTap: () => context.go('/company/profile'),
-            ),
-            const Divider(),
-            ListTile(
-              leading: const Icon(Icons.logout, color: Color(0xFFD32F2F)),
-              title: const Text('Logout'),
-              onTap: () async {
-                await authProvider.logout();
-                if (mounted) {
-                  context.go('/splash');
-                }
-              },
-            ),
-          ],
+    return ResponsiveNavigationLayout(
+      title: 'Company Dashboard',
+      items: const [
+        AppNavigationItem(label: 'Dashboard', icon: Icons.dashboard, route: '/company/dashboard'),
+        AppNavigationItem(label: 'Equipment', icon: Icons.agriculture, route: '/company/equipment'),
+        AppNavigationItem(label: 'Requests', icon: Icons.list, route: '/company/requests'),
+        AppNavigationItem(label: 'Profile', icon: Icons.person, route: '/company/profile'),
+      ],
+      actions: [
+        IconButton(
+          icon: const Icon(Icons.notifications),
+          onPressed: () => context.go('/notifications'),
         ),
-      ),
+        IconButton(
+          icon: const Icon(Icons.settings),
+          onPressed: () => context.go('/settings'),
+        ),
+        IconButton(
+          icon: const Icon(Icons.logout),
+          tooltip: 'Logout',
+          onPressed: () async {
+            await authProvider.logout();
+            if (mounted) {
+              context.go('/splash');
+            }
+          },
+        ),
+      ],
       body: Container(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
@@ -183,7 +174,7 @@ class _CompanyDashboardScreenState extends State<CompanyDashboardScreen> {
                     child: _buildStatCard(
                       icon: Icons.pending,
                       label: 'Active Rentals',
-                      value: '3',
+                      value: _isLoadingStats ? 'Loading...' : '$_activeRentals',
                       backgroundColor: const Color(0xFFF0F4F0),
                       iconColor: accentGreen,
                     ),
@@ -198,7 +189,7 @@ class _CompanyDashboardScreenState extends State<CompanyDashboardScreen> {
                     child: _buildStatCard(
                       icon: Icons.attach_money,
                       label: 'Total Earnings',
-                      value: '\$2,450',
+                      value: _isLoadingStats ? 'Loading...' : '\$${_totalEarnings.toStringAsFixed(2)}',
                       backgroundColor: const Color(0xFFE8F5E9),
                       iconColor: primaryGreen,
                     ),

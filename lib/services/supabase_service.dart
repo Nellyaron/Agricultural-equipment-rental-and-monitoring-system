@@ -138,8 +138,11 @@ class SupabaseService {
           .from('users')
           .select()
           .eq('id', userId)
-          .single();
+          .maybeSingle();
       
+      if (response == null) {
+        throw Exception('User not found for id $userId');
+      }
       return models.User.fromJson(response);
     } catch (e) {
       throw Exception('Failed to fetch user: $e');

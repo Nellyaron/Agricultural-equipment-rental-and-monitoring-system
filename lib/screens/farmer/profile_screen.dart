@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import '../../providers/auth_provider.dart';
 import '../../widgets/custom_button.dart';
+import '../../widgets/responsive_navigation.dart';
 
 class FarmerProfileScreen extends StatefulWidget {
   const FarmerProfileScreen({super.key});
@@ -57,22 +58,26 @@ class _FarmerProfileScreenState extends State<FarmerProfileScreen> {
     final authProvider = Provider.of<AuthProvider>(context);
     final user = authProvider.user;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Profile'),
-        actions: [
-          if (_isEditing)
-            IconButton(
-              icon: const Icon(Icons.close),
-              onPressed: () => setState(() => _isEditing = false),
-            )
-          else
-            IconButton(
-              icon: const Icon(Icons.edit),
-              onPressed: () => setState(() => _isEditing = true),
-            ),
-        ],
-      ),
+    return ResponsiveNavigationLayout(
+      title: 'Profile',
+      items: const [
+        AppNavigationItem(label: 'Home', icon: Icons.home, route: '/farmer/home'),
+        AppNavigationItem(label: 'Equipment', icon: Icons.agriculture, route: '/farmer/equipment'),
+        AppNavigationItem(label: 'Bookings', icon: Icons.list, route: '/farmer/rentals'),
+        AppNavigationItem(label: 'Profile', icon: Icons.person, route: '/farmer/profile'),
+      ],
+      actions: [
+        if (_isEditing)
+          IconButton(
+            icon: const Icon(Icons.close),
+            onPressed: () => setState(() => _isEditing = false),
+          )
+        else
+          IconButton(
+            icon: const Icon(Icons.edit),
+            onPressed: () => setState(() => _isEditing = true),
+          ),
+      ],
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Form(

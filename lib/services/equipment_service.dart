@@ -16,7 +16,7 @@ class EquipmentService {
     try {
       var query = _supabase
           .from('equipment')
-          .select('*, users!company_id(name)')
+          .select('*, users!company_id(name, email, phone)')
           .eq('is_available', true);
 
       if (type != null) {
@@ -51,7 +51,7 @@ class EquipmentService {
     try {
       final response = await _supabase
           .from('equipment')
-          .select('*, users!company_id(name)')
+          .select('*, users!company_id(name, email, phone)')
           .eq('id', id)
           .single();
 
@@ -74,7 +74,7 @@ class EquipmentService {
 
       final response = await _supabase
           .from('equipment')
-          .select('*, users!company_id(name)')
+          .select('*, users!company_id(name, email, phone)')
           .eq('company_id', userId);
 
       return (response as List)
